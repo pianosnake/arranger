@@ -117,6 +117,8 @@ body {
 .folder-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .folder-count { color: var(--text-dim); font-weight: 400; }
 .row { display: flex; align-items: center; gap: 6px; padding: 6px 2px; border-bottom: 1px solid #2a2c31; cursor: pointer; }
+/* The style list draws only the rows in view (ui/virtual-list.js); these keep the rest's place. */
+.vspace { pointer-events: none; }
 .row.on { background: #4a3a22; box-shadow: inset 3px 0 0 var(--accent); }
 .row.on .row-name { color: var(--accent-soft); }
 .row .row-main { flex: 1; min-width: 0; }

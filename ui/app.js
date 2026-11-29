@@ -570,21 +570,23 @@
     const c = String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().charAt(0).toUpperCase();
     return c && c.toLowerCase() !== c ? c : '#';
   }
+  // One collator each, made once (localeCompare with options makes one per call: ~20x slower, see StyleLibrary).
+  const BASE_NUM = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare, PLAIN = new Intl.Collator().compare;
   const groupOf = (e) => (BROWSE[state.browse] ? BROWSE[state.browse].key(e) : '');
   // Folder headers keep their plain names as keys (as before SORT); the others are kept apart by a prefix.
   const shutKey = (k) => (state.browse === 'folder' ? k : state.browse + ':' + k);
   function sortGroups(keys) {
     if (state.browse === 'bpm' || state.browse === 'mains') return keys.sort((a, b) => Number(a) - Number(b));
-    if (state.browse === 'none') return keys.sort((a, b) => (b === '#') - (a === '#') || a.localeCompare(b));
+    if (state.browse === 'none') return keys.sort((a, b) => (b === '#') - (a === '#') || PLAIN(a, b));
     if (state.browse === 'meter') {
       return keys.sort((a, b) => {
         const [an, ad] = a.split('/').map(Number), [bn, bd] = b.split('/').map(Number);
         return ad - bd || an - bn;
       });
     }
-    return keys.sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+    return keys.sort((a, b) => (a === '') - (b === '') || BASE_NUM(a, b));
   }
-  const byTitle = (a, b) => library.title(a).localeCompare(library.title(b), undefined, { sensitivity: 'base', numeric: true });
+  const byTitle = (a, b) => BASE_NUM(library.title(a), library.title(b));
 
   function renderLibrary() {
     if (!library) return;
@@ -592,14 +594,6 @@
     $('lib-sort').title = 'Sorted by ' + $('lib-browse').options[$('lib-browse').selectedIndex].text;
     $('lib-fav').setAttribute('aria-pressed', String(view.favorites));
     const rows = library.list({ search: view.search, favorites: view.favorites, });
-    // Each row: the name, then its tags · meter · tempo · folder (less what the list is grouped by) · Yamaha / Roland.
-    const rowHtml = (e) => {
-      const on = current && current.entry.id === e.id ? ' on' : '';
-      const sub = [library.tags(e).join(', '), state.browse !== 'meter' && e.meter, library.bpm(e) + ' bpm',
-        state.browse !== 'folder' && e.folder, e.source === 'sty' ? 'Yamaha' : 'Roland'].filter(Boolean).join(' · ');
-      return `<div class="row${on}" data-id="${esc(e.id)}">` +
-        `<div class="row-main"><div class="row-name">${e.favorite ? ROW_STAR : ''}${esc(library.title(e))}</div><div class="row-sub">${esc(sub)}</div></div></div>`;
-    };
     const empty = `<div class="empty">${library.size ? 'No styles match.' : 'No styles yet. + adds style files; the folder button adds every style in a folder.'}</div>`;
     $('lib-count').textContent = library.size ? `${rows.length} of ${library.size} styles` : '';
     renderStorage();
@@ -607,16 +601,33 @@
     const keysOf = BROWSE[state.browse].keys || ((e) => [groupOf(e)]);
     rows.forEach((e) => keysOf(e).forEach((k) => { (groups[k] = groups[k] || []).push(e); }));
     const searching = !!view.search.trim();
-    const label = BROWSE[state.browse].label;
-    $('lib-list').innerHTML = sortGroups(Object.keys(groups)).map((k) => {
+    // The list holds headers and rows as data; only those in view are drawn (VirtualList).
+    const items = [];
+    sortGroups(Object.keys(groups)).forEach((k) => {
       const closed = !searching && !!state.collapsed[shutKey(k)] && k !== view.openGroup;
-      const head = `<div class="folder${closed ? ' closed' : ''}" data-group="${esc(k)}" role="button" aria-expanded="${!closed}">` +
-        `${TRI_SVG}<span class="folder-name">${esc(label(k))}</span>` +
-        `<span class="folder-count">${groups[k].length}</span></div>`;
-      if (closed) return head;
+      items.push({ head: true, key: k, closed, count: groups[k].length });
+      if (closed) return;
       const list = state.browse === 'bpm' ? groups[k].slice().sort((a, b) => library.bpm(a) - library.bpm(b) || byTitle(a, b)) : groups[k].slice().sort(byTitle);
-      return head + list.map(rowHtml).join('');
-    }).join('') || empty;
+      list.forEach((e) => items.push({ e }));
+    });
+    if (!libView) libView = new A.VirtualList($('lib-list'), libItemHtml);
+    libView.set(items, empty);
+  }
+  let libView = null;
+  // A group header, or a row: the name, then its tags · meter · tempo · folder (less what the list is grouped by) ·
+  // Yamaha / Roland.
+  function libItemHtml(it) {
+    if (it.head) {
+      return `<div class="folder${it.closed ? ' closed' : ''}" data-group="${esc(it.key)}" role="button" aria-expanded="${!it.closed}">` +
+        `${TRI_SVG}<span class="folder-name">${esc(BROWSE[state.browse].label(it.key))}</span>` +
+        `<span class="folder-count">${it.count}</span></div>`;
+    }
+    const e = it.e;
+    const on = current && current.entry.id === e.id ? ' on' : '';
+    const sub = [library.tags(e).join(', '), state.browse !== 'meter' && e.meter, library.bpm(e) + ' bpm',
+      state.browse !== 'folder' && e.folder, e.source === 'sty' ? 'Yamaha' : 'Roland'].filter(Boolean).join(' · ');
+    return `<div class="row${on}" data-id="${esc(e.id)}">` +
+      `<div class="row-main"><div class="row-name">${e.favorite ? ROW_STAR : ''}${esc(library.title(e))}</div><div class="row-sub">${esc(sub)}</div></div></div>`;
   }
 
   // The loaded style: name, summary, the section buttons, the parts with their channels.
@@ -949,8 +960,15 @@
     dir.addEventListener('change', (ev) => { importFiles(ev.target.files, true); ev.target.value = ''; });
     $('lib-folder').hidden = false;
   }
-  $('lib-search').addEventListener('input', (ev) => { view.search = ev.target.value; renderLibrary(); });
-  $('lib-clear').addEventListener('click', () => { view.search = ''; $('lib-search').value = ''; renderLibrary(); });
+  // The list is redrawn once typing pauses (150 ms), not on every key: with thousands of styles a redraw holds up the
+  // page long enough that the playing style stuttered (2026-11-28, desktop Chrome).
+  let searchTimer = null;
+  $('lib-search').addEventListener('input', (ev) => {
+    view.search = ev.target.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { searchTimer = null; renderLibrary(); }, 150);
+  });
+  $('lib-clear').addEventListener('click', () => { clearTimeout(searchTimer); view.search = ''; $('lib-search').value = ''; renderLibrary(); });
   $('lib-fav').addEventListener('click', () => { view.favorites = !view.favorites; renderLibrary(); });
   $('lib-list').addEventListener('click', async (ev) => {
     const head = ev.target.closest('.folder');
@@ -997,7 +1015,7 @@
     const has = infoTags.map((t) => t.toLowerCase());
     const all = library.allTags();
     infoTags.forEach((t) => { if (!all.some((a) => a.toLowerCase() === t.toLowerCase())) all.push(t); });
-    all.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+    all.sort(BASE_NUM);
     $('info-tags').innerHTML = all.map((t) =>
       `<button class="btn${has.indexOf(t.toLowerCase()) >= 0 ? ' on' : ''}" type="button" data-tag="${esc(t)}" aria-pressed="${has.indexOf(t.toLowerCase()) >= 0}">${esc(t)}</button>`).join('') ||
       '<span class="note">No tags yet: type one above (a genre, a country, the keyboard it came from…).</span>';
@@ -1427,8 +1445,8 @@
   }
 
   function showCurrentRow() {
-    const row = $('lib-list').querySelector('.row.on');
-    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center' });
+    if (!libView || !current) return;
+    libView.scrollTo(libView.indexOf((it) => !it.head && it.e.id === current.entry.id), 'center');
   }
 
   async function openLibrary() {
