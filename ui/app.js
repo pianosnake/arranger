@@ -121,6 +121,7 @@
     const output = state.outMode === 'synth' ? synth : port;
     if (output !== midi.output) {
       if (player.playing) player.stop();           // changing the output stops the song
+      outbox.dropNotes(); outbox.flush(Infinity);  // what still waits for the old port: its offs now, no new notes
       if (midi.output) panic(midi.output);         // leave nothing sounding on the old output
       if (output) panic(output);                   // nor anything a previous page left on the new one
       if (midi.output === synth) synth.park();     // the built-in synth goes quiet and stops using CPU
