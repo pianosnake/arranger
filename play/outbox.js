@@ -6,8 +6,9 @@
 //   - the built-in synth keeps time by itself, but what it was sent it plays: after a chord change, the old chord's
 //     notes it already had rang into the new one, late. Its own audio blocks pass them on 120 ms ahead, timed.
 //   push(port, data, time)  keep one (time in clock ms; none or past: sent at the next flush)
-//                           A note-off pushed for a note-on still waiting at the same time (a note the player
-//                           ends before it starts: a chord change, STOP) takes it back: neither is sent.
+//                           A note-off pushed for a note-on still waiting at the same time or up to 1 ms before (a
+//                           note the player ends before it starts: a chord change, STOP; the player puts its off
+//                           1 ms after the on) takes it back: neither is sent.
 //   flush(now, timed)       send everything due by now, in time order; timed: with their timestamps
 //   all(late)               send everything now, with timestamps (back in front); late: note-ons due before this
 //                           time are dropped instead (the audio stopped: they'd all sound at once)
@@ -24,7 +25,7 @@
       const m = { port, data: Array.from(data), time: time == null ? -Infinity : time };
       const d = m.data, t = d[0] & 0xF0;
       if (t === 0x80 || (t === 0x90 && d[2] === 0)) {
-        const on = this.q.findIndex((x) => x.port === port && x.time === m.time && x.data[0] === (0x90 | (d[0] & 0x0F)) &&
+        const on = this.q.findIndex((x) => x.port === port && x.time <= m.time && m.time - x.time <= 1 && x.data[0] === (0x90 | (d[0] & 0x0F)) &&
           x.data[1] === d[1] && x.data[2] > 0);
         if (on >= 0) { this.q.splice(on, 1); return; }
       }

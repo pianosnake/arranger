@@ -418,6 +418,7 @@
       // Also reset all controllers (121): pitch bend, mod wheel, expression; a bend left by a cut-off pattern goes too.
       for (let c = 0; c < 16; c++) { o.send([0xB0 | c, 64, 0]); o.send([0xB0 | c, 120, 0]); o.send([0xB0 | c, 123, 0]); o.send([0xB0 | c, 121, 0]); }
     } catch (e) { /* port gone */ }
+    player.forget();                               // controllers reset: the style's go out again, not skipped as repeats
   }
   // A short flash on START / STOP when it acts (tap, space bar or a foot switch): it "took".
   function flashStart() {

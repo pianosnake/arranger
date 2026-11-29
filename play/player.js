@@ -33,6 +33,9 @@
 //                                      (CC 7: the style's own, at its start and in its patterns; 100 where it sets none)
 //                                      is scaled by it. While playing, every channel of the style gets the new level.
 //   position(now) -> { section, tick, bar, pulse, group, first } | null   what is sounding now, for the display
+//   forget()                           the output's controllers were reset elsewhere (PANIC): what was sent is
+//                                      sent again next time. A program change or controller that sets the value its
+//                                      channel already has isn't sent (see flush); start() forgets too.
 // Before the first chord only rhythm parts play (as on arranger keyboards).
 // Every note-on it sends gets its note-off, also on stop, section changes and chord changes.
 // Loaded as a classic script (window.Arranger.StylePlayer) or with require() in Node (tests).
@@ -45,6 +48,7 @@
   const N = isNode ? require('./chord-names.js') : window.Arranger.ChordNames;
 
   const START_DELAY = 30;            // ms between pressing START and the first beat (the voices go out first)
+  const TAKE_BACK = 1;               // ms: a note-off at least this long after its note-on (see end)
   const ORDER = { off: 0, ctl: 1, on: 2 };
 
   function eventBytes(ev, ch) {
@@ -107,6 +111,7 @@
     start() {
       if (this.playing || !this.style) return false;
       this.ahead = [];
+      this.forget();                 // the output may have been reset or changed since: its voices go out whole
       const first = this.flow.start();
       if (!first) return false;
       const t0 = this.clock() + START_DELAY;
@@ -336,7 +341,7 @@
         const plays = T.plays(s.pattern.when, this.chord);
         const n = T.note(s.src, s.pattern.rule, this.chord);
         if (plays && n === s.note) return;
-        batch.push({ time: s.on, kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0] });
+        batch.push({ time: s.on + TAKE_BACK, kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0] });
         if (!plays || s.pattern.rule.retrigger === 'stop') { s.gone = true; return; }
         batch.push({ time: s.on, kind: 'on', data: [0x90 | (s.ch - 1), n, s.vel] }, { time: s.off, kind: 'off', data: [0x80 | (s.ch - 1), n, 0] });
         s.note = n;
@@ -369,10 +374,14 @@
       });
     }
 
+    // A note-off never goes out at its note-on's own time: at least 1 ms after (TAKE_BACK). Sent at the same time (a
+    // note taken back before it starts: a chord change, STOP), the two came out of some MIDI paths in either order;
+    // the off first, the note then played to its written end (the tuba of PSR-9000 Polka on Android to the
+    // FluidSynth app, chromatic chord changes, 2026-11-27).
     end(s, at, batch) {
       const k = this.sounding.indexOf(s);
       if (k >= 0) this.sounding.splice(k, 1);
-      batch.push({ time: at, kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0] });
+      batch.push({ time: Math.max(at, s.on + TAKE_BACK), kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0] });
     }
     releaseAll(at, batch) {
       this.sounding.slice().forEach((s) => this.end(s, Math.max(at, s.on), batch));
@@ -498,9 +507,39 @@
           this.baseVolume[ch] = m.data[2];
           if (this.volume !== 1) m.data = [m.data[0], 7, Math.max(0, Math.min(127, Math.round(m.data[2] * this.volume)))];
         }
+        if (m.kind === 'ctl' && this.repeats(m.data)) return;
         this.out(m.data, m.time);
       });
     }
+
+    // A program change or controller that sets the value its channel already has (sent since start / forget) is
+    // dropped: patterns repeat their voice setup (Polca 1: program, pan, reverb, chorus and expression on every
+    // channel, ~110 times each in 30 s, a quarter of all it sends), which only loads a synth (2026-11-28). Always
+    // sent: bank select (and the program change after it), data entry and (N)RPN, and the mode messages (120-127;
+    // 121 resets the channel's controllers, so they're sent again after it).
+    repeats(d) {
+      const st = d[0] & 0xF0, ch = d[0] & 0x0F;
+      const sent = this.sentCtl || (this.sentCtl = {});
+      if (st === 0xC0) {
+        const k = ch + ':pc';
+        if (sent[k] === d[1]) return true;
+        sent[k] = d[1];
+        return false;
+      }
+      if (st !== 0xB0) return false;
+      const n = d[1];
+      if (n === 0 || n === 32) { delete sent[ch + ':pc']; return false; }
+      if (n === 6 || n === 38 || (n >= 96 && n <= 101)) return false;
+      if (n >= 120) {
+        if (n === 121) Object.keys(sent).forEach((k) => { if (k.indexOf(ch + ':cc') === 0) delete sent[k]; });
+        return false;
+      }
+      const k = ch + ':cc' + n;
+      if (sent[k] === d[2]) return true;
+      sent[k] = d[2];
+      return false;
+    }
+    forget() { this.sentCtl = {}; }
 
     position(now) {
       if (!this.history.length || (!this.playing && !(this.stopAt > now))) return null;
