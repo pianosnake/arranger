@@ -35,7 +35,8 @@
     channelMap: {},
     autoFill: saved.autoFill == null ? true : !!saved.autoFill,
     chordStart: !!saved.chordStart,              // a chord played while stopped starts the style
-    controls: saved.controls || {},              // Controls.toJSON(): action -> { port, channel, type, number }
+    controls: saved.controls || [],              // Controls.toJSON(): [{ action, port, channel, type, number }] (older: an object)
+    controlsDevice: saved.controlsDevice || null, // CONTROLS › DEVICE shown: a port ref, { any: true }, or null (pick one)
     collapsed: saved.collapsed || {},            // style list: group -> collapsed (a folder's name, or 'tag:disco', 'bpm:80', …)
     partsOpen: !!saved.partsOpen,                // the PARTS table shown (the bar opens / closes it)
     // SORT (the lines by the star): the style list grouped by folder, tag, meter, bpm or main variations, or 'none' (A to Z). Older versions had
@@ -1229,10 +1230,14 @@
   $('tap').addEventListener('click', tap);
   const controls = new A.Controls(state.controls, {
     onAction: doAction,
-    onLearn: (id) => {
+    onLearn: (id, a) => {
+      // Learnt from another device than the one shown: show that one (its assignments are what changed).
+      const ins = midi.access ? A.MidiPorts.list(midi.access.inputs) : [];
+      const p = a.port && A.MidiPorts.find(ins, a.port);
+      if (a.port) { state.controlsDevice = p ? A.MidiPorts.ref(ins, p) : a.port; controls.assign(id, Object.assign({}, a, { port: state.controlsDevice })); }
       state.controls = controls.toJSON(); save();
       renderControls();
-      setStatus(`${A.Controls.ACTIONS.find((a) => a.id === id).name}: ${A.Controls.describe(controls.get(id))}`);
+      setStatus(`${A.Controls.ACTIONS.find((x) => x.id === id).name}: ${A.Controls.describe(a)}${p ? ' on ' + A.MidiPorts.label(ins, p) : ''}`);
     },
   });
   // Next / previous main variation: the next (A -> B -> C -> D -> A) or previous (A -> D -> C -> B) main the style
@@ -1264,51 +1269,54 @@
       setStatus(player.soloPercussion ? 'Solo percussion: only the drums play.' : 'Solo percussion off.');
     }
   }
-  // The list in the settings: each action, what it's assigned to, the port it listens on, LEARN and ✕.
-  function renderControls() {
+  // CONTROLS in the settings. DEVICE: the connected inputs, devices with assignments that aren't connected, and ANY
+  // DEVICE; each keeps its own assignments and they all work at once. Below it, each action with what it's assigned to
+  // on that device, LEARN and ✕. Shown first: the saved choice, else a connected device with assignments, else the
+  // first input.
+  function controlDevices() {
     const ins = midi.access ? A.MidiPorts.list(midi.access.inputs) : [];
-    const clash = controls.conflicts();             // the same switch on two actions: shown in red
+    const items = ins.map((p) => ({ ref: A.MidiPorts.ref(ins, p), label: A.MidiPorts.label(ins, p), on: true }));
+    controls.devices().forEach((d) => {
+      if (d && !items.some((it) => A.Controls.sameDevice(it.ref, d))) items.push({ ref: d, label: `${d.name} (not connected)`, on: false });
+    });
+    items.push({ ref: null, label: 'ANY DEVICE', on: true });
+    return items;
+  }
+  function shownDevice(items) {
+    const want = state.controlsDevice;
+    const has = (it) => controls.devices().some((d) => A.Controls.sameDevice(d, it.ref));
+    return (want && items.find((it) => (want.any ? it.ref === null : A.Controls.sameDevice(it.ref, want)))) ||
+      items.find((it) => it.ref && it.on && has(it)) || items[0];
+  }
+  function renderControls() {
+    const items = controlDevices(), dev = shownDevice(items), port = dev.ref;
+    $('ctl-device').innerHTML = items.map((it, k) => `<option value="${k}">${esc(it.label)}</option>`).join('');
+    $('ctl-device').value = String(items.indexOf(dev));
+    const clash = controls.conflicts(port);         // the same switch on two actions: shown in red
     $('controls-list').innerHTML = A.Controls.ACTIONS.map((act) => {
-      const a = controls.get(act.id), learning = controls.learning === act.id;
-      let second = '';
-      if (a) {
-        const known = !a.port || !!A.MidiPorts.find(ins, a.port);
-        const opts = '<option value="">ANY PORT</option>' + ins.map((p, k) => `<option value="${k}">${esc(A.MidiPorts.label(ins, p))}</option>`).join('') +
-          (a.port && !known ? `<option value="saved">${esc(a.port.name)} (not connected)</option>` : '');
-        second = `<div class="ctl-line"><select data-port title="The port this control listens on">${opts}</select>` +
-'</div>';
-      }
+      const a = controls.get(act.id, port), learning = controls.learning === act.id;
       return `<div class="ctl-row${a ? ' set' : ''}${clash[act.id] ? ' clash' : ''}" data-act="${act.id}"${clash[act.id] ? ' title="This switch is also assigned to another action: one press does both"' : ''}><div class="ctl-line"><span class="ctl-name">${esc(act.name)}</span>` +
         `<span class="ctl-what">${learning ? 'press a switch…' : esc(A.Controls.describe(a))}</span>` +
         `<button class="btn" type="button" data-learn aria-pressed="${learning}">LEARN</button>` +
-        (a ? '<button class="btn" type="button" data-clear aria-label="Remove">✕</button>' : '') + `</div>${second}</div>`;
+        (a ? '<button class="btn" type="button" data-clear aria-label="Remove">✕</button>' : '') + '</div></div>';
     }).join('');
-    Array.from($('controls-list').querySelectorAll('.ctl-row')).forEach((row) => {
-      const a = controls.get(row.getAttribute('data-act')), sel = row.querySelector('[data-port]');
-      if (!a || !sel) return;
-      const p = a.port && A.MidiPorts.find(ins, a.port);
-      sel.value = !a.port ? '' : p ? String(ins.indexOf(p)) : 'saved';
-    });
   }
+  $('ctl-device').addEventListener('change', (ev) => {
+    const it = controlDevices()[Number(ev.target.value)];
+    if (!it) return;
+    controls.cancelLearn();
+    state.controlsDevice = it.ref || { any: true };
+    save(); renderControls();
+  });
   $('controls-list').addEventListener('click', (ev) => {
     const row = ev.target.closest('.ctl-row'), b = ev.target.closest('.btn');
     if (!row || !b) return;
-    const id = row.getAttribute('data-act');
-    if (b.hasAttribute('data-learn')) { if (controls.learning === id) controls.cancelLearn(); else controls.learn(id); }
-    else if (b.hasAttribute('data-clear')) controls.clear(id);
+    const id = row.getAttribute('data-act'), port = shownDevice(controlDevices()).ref;
+    // LEARN takes the next press from any device: shown on ANY DEVICE, it's kept for any device.
+    if (b.hasAttribute('data-learn')) { if (controls.learning === id) controls.cancelLearn(); else controls.learn(id, port === null); }
+    else if (b.hasAttribute('data-clear')) controls.clear(id, port);
     state.controls = controls.toJSON(); save();
     renderControls();
-  });
-  $('controls-list').addEventListener('change', (ev) => {
-    const row = ev.target.closest('.ctl-row');
-    if (!row || !ev.target.matches('[data-port]')) return;
-    const id = row.getAttribute('data-act'), a = controls.get(id);
-    if (ev.target.value === 'saved') return;
-    const ins = A.MidiPorts.list(midi.access ? midi.access.inputs : []);
-    const p = chosen(ins, ev.target.value);
-    a.port = p ? A.MidiPorts.ref(ins, p) : null;
-    controls.assign(id, a);
-    state.controls = controls.toJSON(); save();
   });
 
   // ---------- backup ----------

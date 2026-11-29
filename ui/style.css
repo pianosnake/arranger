@@ -60,6 +60,8 @@ body {
   font: 14px/20px var(--lcd-font); padding: 1px 6px; text-align: center;
 }
 #kb-port { flex: 1; max-width: none; text-align: left; }
+.ctl-device { margin: 6px 0; }
+#ctl-device { flex: 1; max-width: 320px; text-align: left; }
 .field .btn { margin-left: 0; }
 .field select + .btn { margin-left: 0; }
 .field > .btn:only-of-type { margin-left: auto; }

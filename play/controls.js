@@ -3,18 +3,27 @@
 //   ACTIONS                 [{ id, name }]: start/stop, start/ending (the space bar's), intros, mains, previous /
 //                           next main variation, fill, break, endings, sync start, solo percussion (drums only:
 //                           each press turns it on / off, it latches), auto fill, tap tempo, tempo down / up
-//   get(id) / assign(id, a) / clear(id) / toJSON()
-//     assignment { port: { id, name } | null (any port), channel: 1-16 | 0 (any), type: 'cc' | 'note' | 'pc',
+//   Each device (input port) has its own assignments, and they all work at once: an action can be on a foot switch
+//   and on a pad controller. A device keeps them while it's unplugged. port null: any device.
+//   get(id, port) / assign(id, a) / clear(id, port) / toJSON()
+//     assignment { port: { id, name, nth } | null (any port), channel: 1-16 | 0 (any), type: 'cc' | 'note' | 'pc',
 //                  number }
+//     get(id, port): that device's assignment of the action (port undefined: the first one, any device).
+//     assign replaces the action's assignment on the same device. clear(id, port): that device's (undefined: all).
+//     toJSON(): [{ action, port, channel, type, number }]; the constructor also reads the older { action: assignment }
+//   devices()               the ports that have assignments (null for any port), in the order first assigned
+//   sameDevice(a, b)        two saved ports are the same device (null = any port: only the same as null)
 //   handle(data, port) -> true when the message belongs to an assignment (it is used up: the keyboard and the
 //                         chord detector never see it)
 //     cc:   fires when the value goes up past 64 (a momentary switch's press; its release is ignored).
 //     note: fires on note-on; its note-off is used up too.
 //     pc:   fires on that program change.
-//   learn(id)               the next CC (value above 0), note-on or program change on any port becomes the
-//                           assignment, with that port and channel. cancelLearn(); learning = the id or null.
+//   learn(id, anyPort)      the next CC (value above 0), note-on or program change on any port becomes the
+//                           assignment for the device it came from, with its channel (anyPort: for any device).
+//                           cancelLearn(); learning = the id or null.
 //   describe(a)             'CC 64 · ch 1' for the settings
-//   conflicts()             { actionId: true } for assignments that share a switch with another action
+//   conflicts(port)         { actionId: true } for assignments that share a switch with another action (port given:
+//                           only that device's assignments are marked)
 // Loaded as a classic script (window.Arranger.Controls) or with require() in Node (tests).
 (function () {
   'use strict';
@@ -35,38 +44,61 @@
   // A control's port: by id (compared as text: some browsers give numbers), or by name when it was saved without one.
   const samePort = (want, port) => !want || (port && ((want.id && port.id != null && String(want.id) === String(port.id)) || (!want.id && want.name === port.name)));
   const copy = (a) => JSON.parse(JSON.stringify(a));
+  // Two saved ports are the same device: by id when both have one, else by name (and position among ports of that
+  // name, when both know it). null is any port.
+  function sameDevice(a, b) {
+    if (!a || !b) return !a && !b;
+    if (a.id && b.id) return String(a.id) === String(b.id);
+    return a.name === b.name && (a.nth == null || b.nth == null || a.nth === b.nth);
+  }
+  const strip = (a) => { const o = copy(a); delete o.action; delete o.latch; if (o.port === undefined) o.port = null; return o; };   // latch: gone
 
   class Controls {
     constructor(saved, on) {
       this.on = on || {};
-      this.map = {};
-      const s = saved || {};
-      Object.keys(s).forEach((id) => { if (BY_ID[id] && s[id]) { this.map[id] = copy(s[id]); delete this.map[id].latch; } });   // latch: gone
+      this.list = [];               // { action, port, channel, type, number }, in the order assigned
+      if (Array.isArray(saved)) saved.forEach((a) => { if (a && BY_ID[a.action]) this.assign(a.action, a); });
+      else if (saved) Object.keys(saved).forEach((id) => { if (BY_ID[id] && saved[id]) this.assign(id, saved[id]); });
       this.learning = null;
+      this.learnAny = false;
       this.high = {};               // 'port:cc:channel:number' -> its last value was >= 64
     }
-    get(id) { return this.map[id] || null; }
-    assign(id, a) { if (BY_ID[id]) this.map[id] = copy(a); }
-    clear(id) { delete this.map[id]; }
-    toJSON() { return copy(this.map); }
+    find(id, port) { return this.list.findIndex((a) => a.action === id && (port === undefined || sameDevice(a.port, port))); }
+    get(id, port) {
+      const k = this.find(id, port);
+      return k < 0 ? null : strip(this.list[k]);
+    }
+    assign(id, a) {
+      if (!BY_ID[id]) return;
+      const item = Object.assign(strip(a), { action: id });
+      const k = this.find(id, item.port);
+      if (k >= 0) this.list[k] = item; else this.list.push(item);
+    }
+    clear(id, port) { this.list = this.list.filter((a) => !(a.action === id && (port === undefined || sameDevice(a.port, port)))); }
+    toJSON() { return copy(this.list); }
+    devices() {
+      const out = [];
+      this.list.forEach((a) => { if (!out.some((p) => sameDevice(p, a.port))) out.push(a.port ? copy(a.port) : null); });
+      return out;
+    }
     // The actions whose assignment overlaps another's: the same kind (CC, note, program change) and number, on
     // channels and ports that can meet (any channel / any port overlaps every one). One press would fire them all.
-    conflicts() {
-      const ids = Object.keys(this.map), out = {};
-      const portKey = (p) => (p ? p.id || p.name : null);
-      for (let i = 0; i < ids.length; i++) {
-        for (let j = i + 1; j < ids.length; j++) {
-          const a = this.map[ids[i]], b = this.map[ids[j]];
-          if (a.type !== b.type || a.number !== b.number) continue;
+    conflicts(port) {
+      const out = {}, l = this.list;
+      const meet = (p, q) => !p || !q || sameDevice(p, q) || (!!p.name && p.name === q.name && !(p.id && q.id));
+      const mark = (a) => { if (port === undefined || sameDevice(a.port, port)) out[a.action] = true; };
+      for (let i = 0; i < l.length; i++) {
+        for (let j = i + 1; j < l.length; j++) {
+          const a = l[i], b = l[j];
+          if (a.action === b.action || a.type !== b.type || a.number !== b.number) continue;
           if (a.channel && b.channel && a.channel !== b.channel) continue;
-          const pa = portKey(a.port), pb = portKey(b.port);
-          if (pa && pb && pa !== pb && !(a.port.name && a.port.name === b.port.name)) continue;
-          out[ids[i]] = true; out[ids[j]] = true;
+          if (!meet(a.port, b.port)) continue;
+          mark(a); mark(b);
         }
       }
       return out;
     }
-    learn(id) { this.learning = BY_ID[id] ? id : null; }
+    learn(id, anyPort) { this.learning = BY_ID[id] ? id : null; this.learnAny = !!anyPort; }
     cancelLearn() { this.learning = null; }
 
     handle(data, port) {
@@ -81,8 +113,8 @@
 
       if (this.learning && isOn) {
         const id = this.learning;
-        const a = { port: port ? { id: port.id, name: port.name } : null, channel: ch, type: kind, number };
-        this.map[id] = a;
+        const a = { port: port && !this.learnAny ? { id: port.id == null ? '' : String(port.id), name: port.name } : null, channel: ch, type: kind, number };
+        this.assign(id, a);
         this.learning = null;
         if (kind === 'cc') this.high[[port ? port.id : '', kind, ch, number].join(':')] = value >= 64;
         if (this.on.onLearn) this.on.onLearn(id, copy(a));
@@ -93,15 +125,15 @@
       const swKey = [port ? port.id : '', kind, ch, number].join(':');
       const wasHigh = !!this.high[swKey], nowHigh = value >= 64;
       let used = false;
-      ACTIONS.forEach((act) => {
-        const a = this.map[act.id];
-        if (!a || a.type !== kind || a.number !== number) return;
+      const fired = {};             // an action on this switch twice (this device and any device) fires once
+      this.list.forEach((a) => {
+        if (a.type !== kind || a.number !== number) return;
         if (a.channel && a.channel !== ch) return;
         if (!samePort(a.port, port)) return;
         used = true;
-        if (kind === 'cc') { if (nowHigh && !wasHigh) this.fire(act.id); }
-        else if (kind === 'note') { if (isOn) this.fire(act.id); }
-        else this.fire(act.id);
+        if (fired[a.action]) return;
+        const go = kind === 'cc' ? nowHigh && !wasHigh : kind === 'note' ? isOn : true;
+        if (go) { fired[a.action] = true; this.fire(a.action); }
       });
       if (kind === 'cc' && used) this.high[swKey] = nowHigh;
       return used;
@@ -115,6 +147,7 @@
     }
   }
   Controls.ACTIONS = ACTIONS;
+  Controls.sameDevice = sameDevice;
 
   // TapTempo: tap(time ms) -> quarter notes per minute from the last taps (up to 4 intervals), or null for the
   // first tap. A gap of more than 2 s starts over.

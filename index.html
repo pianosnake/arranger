@@ -29,7 +29,7 @@
   <link rel="prefetch" href="defaults/styles/WORLD/Wien%20Waltz.STL?v=1" data-file="styles/WORLD/Wien Waltz.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/LAMBADA.STL?v=1" data-file="styles/WORLD/LAMBADA.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/BowIvry.STY?v=1" data-file="styles/WORLD/BowIvry.STY">
-  <link rel="stylesheet" href="ui/style.css?v=140">
+  <link rel="stylesheet" href="ui/style.css?v=141">
 </head>
 <body>
   <aside class="side">
@@ -238,7 +238,10 @@
         </section>
         <section class="set-group wide">
           <div class="group-title">CONTROLS</div>
-          <div class="note">Play the buttons from a foot switch, pads or a controller: tap LEARN, then press the switch (a CC, note or program change).</div>
+          <div class="note">Play the buttons from a foot switch, pads or a controller: tap LEARN, then press the switch (a CC, note or program change). Each device keeps its own assignments, and they all work at once.</div>
+          <label class="field ctl-device" title="Whose assignments are shown. LEARN takes the next press from any device and keeps it for that device (on ANY DEVICE: for every device).">DEVICE
+            <select id="ctl-device"></select>
+          </label>
           <div id="controls-list"></div>
         </section>
       </div>
@@ -264,8 +267,8 @@
   <script src="play/channel-map.js?v=68"></script>
   <script src="play/player.js?v=110"></script>
   <script src="synth/sf-synth.js?v=25"></script>
-  <script src="play/controls.js?v=76"></script>
+  <script src="play/controls.js?v=77"></script>
   <script src="play/outbox.js?v=5"></script>
-  <script src="ui/app.js?v=185"></script>
+  <script src="ui/app.js?v=186"></script>
 </body>
 </html>
