@@ -28,7 +28,7 @@
   <link rel="prefetch" href="defaults/styles/WORLD/UK%20RockN.STL?v=1" data-file="styles/WORLD/UK RockN.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/Wien%20Waltz.STL?v=1" data-file="styles/WORLD/Wien Waltz.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/LAMBADA.STL?v=1" data-file="styles/WORLD/LAMBADA.STL">
-  <link rel="stylesheet" href="ui/style.css?v=143">
+  <link rel="stylesheet" href="ui/style.css?v=145">
 </head>
 <body>
   <aside class="side">
@@ -93,7 +93,6 @@
         <div class="counter" id="counter"></div>
       </div>
       <div class="style-panel">
-        <button id="style-delete" class="btn style-delete" type="button" aria-label="Delete this style from the library" hidden></button>
         <div class="chord-label">STYLE</div>
         <div class="style-title">
           <button id="style-fav" class="star" type="button" aria-pressed="false" title="Favorite: the ★ above the style list shows only favorites" hidden>
@@ -150,7 +149,7 @@
       <label class="field info-field">NAME
         <input id="info-name" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
       </label>
-      <div class="note">Leave NAME empty to use the file's own name.</div>
+      <div class="note">Leave NAME empty to use the original name.</div>
       <label class="field info-field">TAGS
         <input id="info-tag" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="New tag: disco, Russian, E80…">
         <button id="info-add" class="btn" type="button">ADD</button>
@@ -159,7 +158,10 @@
       <button id="info-folder-tags" class="btn info-folder-tags" type="button" hidden></button>
       <!-- From the file and the library: shown, not edited here (the tempo is set with + / − and kept per style). -->
       <dl class="info-facts" id="info-facts"></dl>
-      <div class="info-btns"><button id="info-save" class="btn on" type="button">SAVE</button></div>
+      <div class="info-btns">
+        <button id="style-delete" class="btn style-delete" type="button" aria-label="Delete this style from the library"></button>
+        <button id="info-save" class="btn on" type="button">SAVE</button>
+      </div>
     </div>
   </div>
 
@@ -269,6 +271,6 @@
   <script src="play/controls.js?v=77"></script>
   <script src="play/outbox.js?v=6"></script>
   <script src="ui/virtual-list.js?v=1"></script>
-  <script src="ui/app.js?v=189"></script>
+  <script src="ui/app.js?v=191"></script>
 </body>
 </html>

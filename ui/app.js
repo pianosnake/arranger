@@ -995,6 +995,7 @@
   let infoFor = null, infoTags = [];
   function showInfo(on) {
     $('info-modal').hidden = !on;
+    view.confirmDelete = null; renderDelete();   // a DELETE? left asking doesn't carry over
     if (!on) { infoFor = null; return; }
     const e = current && library.entries[current.entry.id];
     if (!e) { $('info-modal').hidden = true; return; }
@@ -1006,7 +1007,7 @@
     const fact = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
     const mains = (e.sections || []).filter((s) => /^main/.test(s)).map((s) => s.slice(4)).sort();
     $('info-facts').innerHTML = fact('METER', e.meter) + fact('MAINS', mains.length ? `${mains.length} (${mains.join(' ')})` : '?') +
-      fact('BPM', library.bpm(e) === e.tempo ? `${e.tempo}` : `${library.bpm(e)} (the file's: ${e.tempo})`) +
+      fact('BPM', library.bpm(e) === e.tempo ? `${e.tempo}` : `${library.bpm(e)} (original: ${e.tempo})`) +
       fact('FOLDER', e.folder || '(none)') + fact('FILE', `${e.fileName} · ${e.source === 'sty' ? 'Yamaha' : 'Roland'} ${e.format || ''}`.trim()) +
       fact('ADDED', e.added ? new Date(e.added).toLocaleDateString() : '');
     renderInfoTags();
@@ -1091,11 +1092,10 @@
     renderLibrary();
   });
 
-  // The trash can in the STYLE box deletes the loaded style from the library. Two taps: the first turns it into
-  // DELETE? for 3 s (no confirm(): some iPad Web MIDI browsers don't show dialogs).
+  // The trash can in STYLE INFO (across from SAVE) deletes the loaded style from the library. Two taps: the first
+  // turns it into DELETE? for 3 s (no confirm(): some iPad Web MIDI browsers don't show dialogs).
   function renderDelete() {
     const b = $('style-delete');
-    b.hidden = !current;
     const asking = !!current && view.confirmDelete === current.entry.id;
     b.classList.toggle('confirm', asking);
     b.innerHTML = asking ? 'DELETE?' : TRASH_SVG;
@@ -1113,6 +1113,7 @@
     player.stop();
     await library.remove(id);
     current = null; state.styleId = null; save();
+    showInfo(false);
     renderStyle(); renderLibrary(); showMessages('');
   });
 
