@@ -135,6 +135,7 @@
   async function start() {
     pickOutput();                                  // the built-in synth works without Web MIDI
     if (!navigator.requestMIDIAccess) {
+      $('kb-no-midi').hidden = false;              // SETTINGS › KEYBOARD says so
       setConn('No Web MIDI', 'off');
       setStatus('Use Chrome, or the MIDI Charmer plugin on iPad.');
       return;
@@ -1002,7 +1003,7 @@
     infoFor = e.id;
     infoTags = library.tags(e);
     $('info-name').value = library.title(e);
-    $('info-name').placeholder = e.name;
+    $('info-name').placeholder = library.plainName(e);
     $('info-tag').value = '';
     const fact = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
     const mains = (e.sections || []).filter((s) => /^main/.test(s)).map((s) => s.slice(4)).sort();

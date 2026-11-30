@@ -14,6 +14,7 @@
 //   meters()                          the meters in the library, e.g. ['3/4', '4/4', '7/8']
 //   mains(entry), mainCounts()        how many main variations a style has (Main A..D); the counts in the library
 //   title(entry), tags(entry)         the name shown (the user's, else the file's) and the user's tags ([] if none)
+//   plainName(entry)                  the style's own name without a file extension (STYLE INFO's placeholder)
 //   bpm(entry)                        the tempo it plays at: the one saved for it, else the file's
 //   await setInfo(id, { title, tags }) the user's name and tags, kept in the settings by music hash (the file isn't
 //                                     changed): '' or the file's own name drops the title, [] drops the tags
@@ -54,7 +55,9 @@
   }
   const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[._~-]+/g, ' ').replace(/\s+/g, ' ').trim();
   const copy = (e) => JSON.parse(JSON.stringify(e));
-  const titleOf = (e) => (e.settings && e.settings.title) || e.name;
+  // A Yamaha style's own name is often its file's ("JazzSamba.S346.STY"): the extension isn't shown.
+  const plainName = (e) => String(e.name || '').replace(/\.(sty|prs|bcs|sst|stl|sth)$/i, '') || e.name;
+  const titleOf = (e) => (e.settings && e.settings.title) || plainName(e);
   // Sorting: one collator each, made once. localeCompare with options makes a new one on every call: sorting 4,000
   // styles took ~150 ms that way and ~7 ms like this, and search runs on every key (the style stuttered, 2026-11-28).
   const BASE = new Intl.Collator(undefined, { sensitivity: 'base' }).compare;
@@ -183,6 +186,7 @@
     }
     mains(e) { return mainsOf(e); }
     title(e) { return titleOf(e); }
+    plainName(e) { return plainName(e); }
     tags(e) { return tagsOf(e).slice(); }
     bpm(e) { return bpmOf(e); }
     // The user's name and tags for a style: part of its settings, so every copy (same music hash) shares them and a
@@ -193,7 +197,7 @@
       const s = copy(e.settings || {});
       const title = cleanTag(info.title);
       const tags = this.fixTags(info.tags, (x) => x.id === id || (e.hash && x.hash === e.hash));
-      if (title && title !== e.name) s.title = title; else delete s.title;
+      if (title && title !== plainName(e)) s.title = title; else delete s.title;
       delete s.genre;
       if (tags.length) s.tags = tags; else delete s.tags;
       return this.setSettings(id, s);
