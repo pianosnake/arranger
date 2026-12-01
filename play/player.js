@@ -12,7 +12,10 @@
 //                                      straight into its Main A (no intro), at its own tempo (or `tempo`). Stopped:
 //                                      the same as load. nextStyle is set until then.
 //   start() / stop()
-//   press(kind, letter)                the section buttons (SectionFlow.press)
+//   press(kind, letter)                the section buttons (SectionFlow.press). A fill or break (FILL, BREAK, or a MAIN
+//                                      with auto-fill) pressed during a main cuts in at once: the fill's last bar
+//                                      plays from the same place in the bar, and the next main starts at the next bar
+//                                      line. Pressed up to an 8th note before a bar line, the whole fill plays from it.
 //   setChord(chord)                    the held chord; while playing, sounding notes follow it (each pattern's
 //                                      retrigger rule) and patterns that start playing for it come in. A chord
 //                                      pressed a little early (up to an 8th note before a beat, SNAP_TICKS) takes
@@ -101,11 +104,12 @@
     get mspt() { return 60000 / (this.tempo * this.style.ppq); }
     tickToTime(tick) { return this.seg.anchorTime + (tick - this.seg.anchorTick) * this.seg.mspt; }
     timeToTick(time) { return this.seg.anchorTick + (time - this.seg.anchorTime) / this.seg.mspt; }
-    newSeg(section, time) {
-      this.seg = { section, anchorTick: 0, anchorTime: time, mspt: this.mspt, time };
+    newSeg(section, time, fromTick) {
+      const tick = fromTick || 0;
+      this.seg = { section, anchorTick: tick, anchorTime: time, mspt: this.mspt, time };
       this.history.push(this.seg);
       if (this.history.length > 8) this.history.shift();
-      this.done = 0;
+      this.done = tick;
     }
 
     start() {
@@ -181,7 +185,28 @@
     press(kind, letter) {
       if (!this.flow) return;
       this.flow.press(kind, letter);
+      if (this.playing) this.cutIn();
       this.onChange();
+    }
+    // A fill / break queued during a main starts where scheduling has got to (at most `lookahead` ahead of now),
+    // at the same place in the fill's last bar, so it ends on the next bar line. Waiting for the bar line put over a
+    // bar between pressing and the next main (2026-11-30). On a bar line, or up to an 8th note before one (too little
+    // of the fill would be left), it waits and the whole fill plays from the bar line.
+    cutIn() {
+      if (this.nextStyle) return;
+      const bar = this.meter.barTicks;
+      const into = this.done - Math.floor(this.done / bar + 1e-9) * bar;
+      if (into < 1 || bar - into <= this.style.ppq / 2) return;
+      const id = this.flow.cutIn();
+      if (!id) return;
+      const sec = this.style.sections[id];
+      const from = Math.min(Math.max(0, sec.lengthTicks - bar) + into, sec.lengthTicks);
+      const at = this.tickToTime(this.done), batch = [];
+      this.flushOffs(at, batch);
+      this.cut(at, batch);
+      this.neutral(at, batch);
+      this.newSeg(id, at, from);
+      this.flush(batch);
     }
 
     setNoteFloors(map) { this.floors = Object.assign({}, map || {}); }

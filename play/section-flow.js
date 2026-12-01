@@ -5,6 +5,8 @@
 //   start() -> first section id           stop()
 //   atBar(ended) -> id | 'stop' | null    at a bar line; ended = the section reached its end. null: keep playing
 //                                         (a main that ended loops)
+//   cutIn() -> id | null                  a fill / break pending during a main starts now, partway through the bar
+//                                         (the player plays the rest of the fill's bar from there); null: not one
 //   State for the page: playing, current, pending (switches at the next bar line), after (where a one-shot
 //   goes next), main (the selected main letter), intro (the selected intro: START plays it; null = none),
 //   ending (the selected ending: STOP plays it; null = stop at once), autoFill.
@@ -135,6 +137,15 @@
       if (!this.ending || this.roleOf(this.current) === 'ending' || this.roleOf(this.pending) === 'ending') return true;
       this.pending = this.ending; this.after = 'stop';
       return false;
+    }
+    // A fill or break queued while a main plays comes in now instead of at the next bar line, so the next main starts
+    // one bar sooner (as on arranger keyboards).
+    cutIn() {
+      if (!this.playing || this.currentKind !== 'main') return null;
+      const role = this.roleOf(this.pending);
+      if (role !== 'fill' && role !== 'break') return null;
+      this.current = this.pending; this.pending = null;
+      return this.current;
     }
     stop() { this.playing = false; this.current = null; this.pending = null; this.after = null; }
 
