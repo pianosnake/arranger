@@ -2,11 +2,12 @@
 // imports), a summary for the list, favourites and per-style settings. No DOM.
 //   new StyleLibrary(backend, read)   read(bytes, fileName) -> Style (StyleFiles.read by default)
 //   await open()                      loads the list
-//   await add(fileName, bytes, folder) -> { entry, duplicate, sameMusicAs }   throws the reader's Error for files it
+//   await add(fileName, bytes, folder) -> { entry, duplicate }   throws the reader's Error for files it
 //                                     can't read. duplicate: the same bytes are already there (not added again).
-//                                     sameMusicAs: an entry with the same music hash (added anyway, settings shared).
+//                                     duplicate: the library already has it (the same bytes, or the same music hash:
+//                                     another copy of the style); nothing is added and entry is the one already there.
 //   await addMany(files, onProgress)  files: [{ name, folder, bytes() -> Promise<Uint8Array> }]
-//                                     -> { added: [entry], duplicates: [name], sameMusic: [name], failed: [{ name, error }] }
+//                                     -> { added: [entry], duplicates: [name], failed: [{ name, error }] }
 //   list({ search, favorites, tags, untagged, meter, mains }) entries sorted by title. tags: styles with every one of
 //                                     these (any case); untagged: only styles without tags; meter: e.g. '3/4' ('' for
 //                                     all); mains: how many main variations (0 or none for all).
@@ -34,7 +35,8 @@
 // older import is loaded or hashAll runs), and kept.
 //   Entry { id, name, fileName, folder, source, format, meter, tempo, sections: [ids], size, added, favorite,
 //           settings, warnings: count, hash (music hash) }
-// The same file imported twice (same bytes) is kept once: the id is a hash of the content.
+// A style is kept once: the same file again (same bytes: the id is a hash of the content) or another copy of it (same
+// music hash) isn't added. Older imports without a hash yet aren't compared until they get one (load or hashAll).
 // Backends: { list() -> [entry], bytes(id) -> Uint8Array, put(entry, bytes), update(entry), remove(id), clear(),
 // getExtra(key), setExtra(key, value) (the settings by hash) }, all
 // returning Promises. memoryBackend() for tests, localBackend(storage) (base64 in localStorage, small) and
@@ -104,7 +106,8 @@
       if (this.entries[id]) return { entry: this.entries[id], duplicate: true };
       const style = this.read(bytes, fileName);           // throws for files that aren't styles
       const hash = Style.musicHash(style);
-      const same = this.sameHash(hash)[0] || null;
+      const same = this.sameHash(hash)[0];
+      if (same) return { entry: same, duplicate: true };   // another copy of a style already there
       const entry = {
         id, name: style.name, fileName, folder: folder || '', source: style.source, format: style.format,
         meter: style.timeSig[0] + '/' + style.timeSig[1], tempo: Math.round(style.tempo), sections: style.order.slice(),
@@ -113,17 +116,17 @@
       };
       await this.backend.put(entry, bytes);
       this.entries[id] = entry;
-      return { entry, duplicate: false, sameMusicAs: same };
+      return { entry, duplicate: false };
     }
 
     async addMany(files, onProgress) {
-      const out = { added: [], duplicates: [], sameMusic: [], failed: [] };
+      const out = { added: [], duplicates: [], failed: [] };
       for (let k = 0; k < files.length; k++) {
         const f = files[k];
         try {
           const r = await this.add(f.name, await f.bytes(), f.folder);
           if (r.duplicate) out.duplicates.push(f.name);
-          else { out.added.push(r.entry); if (r.sameMusicAs) out.sameMusic.push(f.name); }
+          else out.added.push(r.entry);
         } catch (e) { out.failed.push({ name: f.name, error: e && e.message ? e.message : String(e) }); }
         if (onProgress) onProgress(k + 1, files.length);
       }

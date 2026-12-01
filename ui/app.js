@@ -617,6 +617,18 @@
     libView.set(items, empty);
   }
   let libView = null;
+  // The first style of the list as renderLibrary orders it (first group, then its first row), with its group's key;
+  // null for an empty library. Closed groups count: it's the first style whether or not its group is open.
+  function firstInList() {
+    const rows = library.list({ search: view.search, favorites: view.favorites });
+    if (!rows.length) return null;
+    const groups = {};
+    const keysOf = BROWSE[state.browse].keys || ((e) => [groupOf(e)]);
+    rows.forEach((e) => keysOf(e).forEach((k) => { (groups[k] = groups[k] || []).push(e); }));
+    const key = sortGroups(Object.keys(groups))[0];
+    const list = state.browse === 'bpm' ? groups[key].slice().sort((a, b) => library.bpm(a) - library.bpm(b) || byTitle(a, b)) : groups[key].slice().sort(byTitle);
+    return { key, e: list[0] };
+  }
   // A group header, or a row: the name, then its tags · meter · tempo · folder (less what the list is grouped by) ·
   // Yamaha / Roland.
   function libItemHtml(it) {
@@ -627,8 +639,9 @@
     }
     const e = it.e;
     const on = current && current.entry.id === e.id ? ' on' : '';
+    // Not the folder: it crowded the name out on narrow screens (the folder view groups by it anyway).
     const sub = [library.tags(e).join(', '), state.browse !== 'meter' && e.meter, library.bpm(e) + ' bpm',
-      state.browse !== 'folder' && e.folder, e.source === 'sty' ? 'Yamaha' : 'Roland'].filter(Boolean).join(' · ');
+      e.source === 'sty' ? 'Yamaha' : 'Roland'].filter(Boolean).join(' · ');
     return `<div class="row${on}" data-id="${esc(e.id)}">` +
       `<div class="row-main"><div class="row-name">${e.favorite ? ROW_STAR : ''}${esc(library.title(e))}</div><div class="row-sub">${esc(sub)}</div></div></div>`;
   }
@@ -922,7 +935,7 @@
     if (!files.length) { showMessages(fromFolder ? '<div class="warn">No style files (.sty, .prs, .bcs, .sst, .stl, .sth) in that folder.</div>' : ''); return; }
     view.importing = true;
     const items = files.map((f) => {
-      const rel = f.webkitRelativePath || '';
+      const rel = f.dropPath || f.webkitRelativePath || '';   // dropPath: a file from a dropped folder (below)
       const parts = rel.split('/');
       return { name: f.name, folder: parts.length > 1 ? parts[parts.length - 2] : '',
         bytes: () => (f.arrayBuffer ? f.arrayBuffer() : new Response(f).arrayBuffer()).then((b) => new Uint8Array(b)) };
@@ -935,7 +948,6 @@
     view.importing = false;
     setStatus(midi.input ? midi.input.name : '');
     const lines = [`<div>Added ${r.added.length} style${r.added.length === 1 ? '' : 's'}` +
-      (r.sameMusic.length ? ` (${r.sameMusic.length} with the same music as a style already there)` : '') +
       (r.duplicates.length ? `, ${r.duplicates.length} already in the library` : '') +
       (r.failed.length ? `, ${r.failed.length} skipped:` : '.') + '</div>'];
     r.failed.slice(0, 30).forEach((f) => lines.push(`<div class="warn">${esc(f.name)}: ${esc(f.error)}</div>`));
@@ -963,6 +975,60 @@
     dir.addEventListener('change', (ev) => { importFiles(ev.target.files, true); ev.target.value = ''; });
     $('lib-folder').hidden = false;
   }
+  // Desktop (a mouse, the wide layout): style files, zips and folders dragged from the computer onto the style list
+  // or the STYLE box are imported as with + and the folder button. A folder takes only its style files, named by the
+  // folder they're in. Nothing on the page can be dragged (no dragstart); a file dropped anywhere else is ignored,
+  // so the browser doesn't open it in place of the page.
+  const dropTargets = [document.querySelector('.side'), document.querySelector('.style-panel')];
+  const dropOn = () => canPickFolders && window.matchMedia('(min-width: 1025px)').matches;
+  const hasFiles = (ev) => ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0;
+  let dropDepth = 0;
+  const dropMark = (on) => dropTargets.forEach((t) => t.classList.toggle('drop-here', on));
+  document.addEventListener('dragenter', (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    if (dropOn() && dropDepth++ === 0) dropMark(true);
+  });
+  document.addEventListener('dragleave', (ev) => {
+    if (!hasFiles(ev) || !dropOn()) return;
+    if (--dropDepth <= 0) { dropDepth = 0; dropMark(false); }
+  });
+  document.addEventListener('dragover', (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    const target = dropOn() && dropTargets.some((t) => t.contains(ev.target));
+    ev.dataTransfer.dropEffect = target ? 'copy' : 'none';
+  });
+  document.addEventListener('drop', async (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    dropDepth = 0; dropMark(false);
+    if (!dropOn() || !dropTargets.some((t) => t.contains(ev.target))) return;
+    // Entries, read now: the drop's items are only readable during the event.
+    const entries = Array.from(ev.dataTransfer.items || []).map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    const loose = [], inFolders = [];
+    if (!entries.length) loose.push(...Array.from(ev.dataTransfer.files || []));
+    const fileOf = (entry) => new Promise((ok, fail) => entry.file(ok, fail));
+    const readAll = (dir) => new Promise((ok, fail) => {
+      const reader = dir.createReader(), all = [];
+      const more = () => reader.readEntries((batch) => { if (!batch.length) ok(all); else { all.push(...batch); more(); } }, fail);
+      more();
+    });
+    async function walk(entry, top) {
+      if (entry.isFile) {
+        const f = await fileOf(entry);
+        if (top) loose.push(f);
+        else { f.dropPath = entry.fullPath.replace(/^\//, ''); inFolders.push(f); }
+      } else if (entry.isDirectory) {
+        for (const child of await readAll(entry)) await walk(child, false);
+      }
+    }
+    try {
+      for (const entry of entries) await walk(entry, true);
+    } catch (e) { showMessages(`<div class="warn">Couldn't read what was dropped: ${esc(e.message || String(e))}</div>`); return; }
+    if (loose.length) await importFiles(loose, false);
+    if (inFolders.length) await importFiles(inFolders, true);
+  });
   // The list is redrawn once typing pauses (150 ms), not on every key: with thousands of styles a redraw holds up the
   // page long enough that the playing style stuttered (2026-11-28, desktop Chrome).
   let searchTimer = null;
@@ -986,8 +1052,19 @@
     }
     const row = ev.target.closest('.row');
     if (!row) return;
+    showStyles(false);                                // the narrow screen's drawer: the chosen style is on view
     loadStyle(row.getAttribute('data-id'));
   });
+  // Narrow screens (640 px or less): the style list is a drawer (style.css), opened by the STYLES tab on the left
+  // edge; ✕, Escape, a tap on the dark backdrop or picking a style closes it. Wider screens never show the tab.
+  function showStyles(on) {
+    document.documentElement.classList.toggle('styles-open', on);
+    $('styles-tab').setAttribute('aria-expanded', String(on));
+  }
+  $('styles-tab').addEventListener('click', () => showStyles(true));
+  $('styles-close').addEventListener('click', () => showStyles(false));
+  $('styles-scrim').addEventListener('click', () => showStyles(false));
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.documentElement.classList.contains('styles-open')) showStyles(false); });
   // ✎ by the style's name: STYLE INFO, a window to rename it (the name shown; the file keeps its own) and tag it, both
   // kept with its settings by music hash, with what the library knows of it (meter, tempo, the folder it came from,
   // the file). Every tag in the library is a button (lit: this style has it); a new one is typed (commas split) and
@@ -1462,6 +1539,14 @@
       view.openGroup = groupOf(library.entries[state.styleId]);
       await loadStyle(state.styleId);
       showCurrentRow();
+    } else {
+      // None loaded before (or it was removed): the first style in the list, as it's sorted and grouped now.
+      const first = firstInList();
+      if (first) {
+        view.openGroup = first.key;
+        await loadStyle(first.e.id);
+        showCurrentRow();
+      }
     }
   }
 

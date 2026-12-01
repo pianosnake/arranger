@@ -402,8 +402,8 @@ label.btn.icon { cursor: pointer; }
 @media (max-width: 640px) {
   .row { padding: 10px 12px; }
   .row .row-main { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-  .row .row-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .row-sub { flex: none; margin-top: 0; white-space: nowrap; }
+  .row .row-name { flex: 0 0 auto; max-width: 78%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .row-sub { flex: 1 1 0; min-width: 0; margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }   /* the name first; the details give way */
 }
 
 /* OUTPUT › BANK: the loaded SoundFont's name, cut short when it's long. */
@@ -607,3 +607,79 @@ label.btn { cursor: pointer; }
 @media (min-width: 641px) and (max-height: 500px), (min-width: 641px) and (max-width: 1024px) { .search .sort { margin-left: -2px; } }
 .sort select { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; -webkit-appearance: none; appearance: none; font-size: 16px; }
 
+/* The style list on phones: upright (640 px wide or less) and on their side (wider, 400 px tall or less). It leaves
+   the page for a drawer that slides in from the left; the STYLES tab at the top left, beside CHORD, opens it; picking
+   a style, ✕, Escape or a tap on the dark backdrop closes it (app.js: html.styles-open). iPads keep the list in its
+   column and never show the tab. */
+.styles-head, .styles-tab, .styles-scrim { display: none; }
+@media (max-width: 640px), (min-width: 641px) and (max-height: 400px) {
+  .main { position: relative; }
+  #pane-styles {
+    position: fixed; top: 0; bottom: 0; left: 0; width: 86%; max-width: 360px; z-index: 41;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); align-items: center; gap: 8px 6px; overflow: hidden;
+    background: var(--side); border-right: 4px solid var(--side-dark); box-shadow: 6px 0 20px rgba(0, 0, 0, .5);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+    -webkit-transform: translateX(-105%); transform: translateX(-105%); transition: transform .22s ease; visibility: hidden;
+  }
+  .styles-open #pane-styles { -webkit-transform: none; transform: none; visibility: visible; }
+  .styles-head { display: flex; height: 36px; align-items: center; justify-content: space-between; font: 700 12px var(--ui-font); letter-spacing: .8px; color: var(--accent-soft); }
+  #styles-close { width: 36px; height: 36px; min-height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  #styles-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  #pane-styles > .styles-head, #pane-styles > .list { grid-column: 1 / -1; }   /* + and the search share a line */
+  #pane-styles .list { align-self: stretch; height: auto; min-height: 0; width: auto; }
+  .styles-scrim { display: block; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(0, 0, 0, .5);
+    opacity: 0; pointer-events: none; transition: opacity .22s; }
+  .styles-open .styles-scrim { opacity: 1; pointer-events: auto; }
+  .styles-tab {
+    display: block; position: relative; flex: none; width: 26px; z-index: 39; padding: 0; overflow: hidden;
+    background: var(--accent); color: var(--on-accent); border: 0; border-radius: 0 9px 9px 0; cursor: pointer;
+    font: 800 11px var(--ui-font); letter-spacing: 1.5px; box-shadow: 2px 0 8px rgba(0, 0, 0, .4);
+  }
+  /* The word turned to read down the tab. A rotation, not writing-mode: iOS 15 WebKit ignores vertical writing-mode
+     on buttons (the word came out flat on the iPad). */
+  .styles-tab-text { position: absolute; top: 50%; left: 50%; white-space: nowrap; line-height: 1;
+    -webkit-transform: translate(-50%, -50%) rotate(90deg); transform: translate(-50%, -50%) rotate(90deg); }
+  .styles-open .styles-tab { visibility: hidden; }
+  html.styles-open, html.styles-open body { overflow: hidden; }   /* the page behind doesn't scroll */
+}
+/* Upright: CHORD and STYLE are stacked, so the tab sits over the page's left edge beside CHORD only (top: .main's
+   padding); STYLE and everything below keep the full width. */
+@media (max-width: 640px) {
+  .styles-tab { position: absolute; left: 0; top: 8px; height: 64px; }
+  .chord-panel { margin-left: 22px; min-height: 64px; }
+}
+/* On its side: the logo, the connection and the gear on one slim line across the top (the list column is gone), and
+   the tab, first in the CHORD / STYLE row, as tall as they are and against the screen's left edge. */
+@media (min-width: 641px) and (max-height: 400px) {
+  body { flex-direction: column; }
+  .side { width: auto; height: auto; flex: none; flex-direction: row; align-items: center; gap: 10px;
+    padding: 4px 10px; border-right: 0; border-bottom: 4px solid var(--side-dark); }
+  .brand { display: contents; }
+  .status-line { order: 1; flex: 1; min-width: 0; }
+  .brand .side-gear { order: 2; margin-left: 0; }
+  .main { flex: 1; min-height: 0; }
+  .styles-tab { align-self: stretch; margin-left: -8px; }   /* -8px: .main's padding, so it meets the edge */
+}
+
+/* PARTS on a phone upright (about 330 px inside the box): the five small columns tightened (the headings wrap to two
+   lines: PRG / CHANGE, VEL / ADJUST) and each part's SOUND menu on its own full-width line under its row, where it
+   had no room left at the end. */
+@media (max-width: 640px) {
+  #style-parts { padding: 6px 12px 10px; }
+  .part-row { grid-template-columns: minmax(0, 1fr) 54px 46px 40px 58px; column-gap: 8px; row-gap: 4px; font-size: 15px; padding: 6px 0; }
+  .part-row[data-part] { border-bottom: 1px solid #2a2c31; }
+  .part-row.part-head { font-size: 10px; line-height: 1.15; letter-spacing: .4px; align-items: end; padding: 0 0 4px; }
+  .part-row.part-head > span:nth-child(2), .part-row.part-head > span:nth-child(5) { text-align: center; }
+  .part-row.part-head .parts-sound-head { display: none; }   /* the menu says "Style: …" itself */
+  .part-row .part-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .part-row select { height: 34px; font-size: 15px; padding: 1px 2px; }
+  .part-row select[data-ch] { width: 54px; }
+  .part-row select[data-vel] { width: 58px; }
+  .part-row .part-sound { grid-column: 1 / -1; }
+  .part-row .part-sound select { height: 34px; font-size: 14px; padding: 1px 8px; }
+  .part-row .part-sound .part-voice { padding: 2px 0; }
+}
+
+/* Desktop: style files dragged over the page: the style list and the STYLE box take them (app.js: drop-here). */
+.side.drop-here, .style-panel.drop-here { outline: 2px dashed var(--accent); outline-offset: -4px; }
+.side.drop-here { background: #2a2418; }
