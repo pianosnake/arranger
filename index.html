@@ -148,7 +148,6 @@
     <section class="transport">
       <button id="start" class="btn big" type="button" title="Starts with the selected intro; stops with the selected ending (tap again during the ending: stop at once). Tap a selected INTRO or ENDING again for none. Space bar: the same.">START</button>
       <label class="check" title="Start with the first chord you play"><input id="sync" type="checkbox"> SYNC START</label>
-      <label class="check" title="Play a fill when changing main"><input id="autofill" type="checkbox" checked> AUTO FILL</label>
       <button id="panic" class="btn panic" type="button" title="Stop every note on all 16 channels (all sound off, all notes off, sustain off)">PANIC</button>
     </section>
     <section class="parts">
@@ -241,6 +240,9 @@
           </div>
           <div class="note" id="sf-status" hidden></div>
           <div class="note" id="sf-mem-note" hidden>The page's memory goes up by about the size of the .sf2 file. Smaller files perform better, especially on older devices.</div>
+          <label class="check" title="Send the reverb and chorus levels (CC 91, 93) the style sets for each part. Off: they're never sent, so the synth keeps the levels you set on it.">
+            <input id="style-fx" type="checkbox"> STYLE REVERB / CHORUS
+          </label>
           <label class="check" title="Keep the style playing when you switch to another app or the screen turns off. Off: the style stops then.">
             <input id="play-bg" type="checkbox"> PLAY IN BACKGROUND
           </label>
@@ -290,12 +292,12 @@
   <script src="play/transposer.js?v=3"></script>
   <script src="play/section-flow.js?v=102"></script>
   <script src="play/gm-names.js?v=57"></script>
-  <script src="play/channel-map.js?v=68"></script>
+  <script src="play/channel-map.js?v=69"></script>
   <script src="play/player.js?v=114"></script>
   <script src="synth/sf-synth.js?v=25"></script>
-  <script src="play/controls.js?v=77"></script>
+  <script src="play/controls.js?v=78"></script>
   <script src="play/outbox.js?v=6"></script>
   <script src="ui/virtual-list.js?v=1"></script>
-  <script src="ui/app.js?v=216"></script>
+  <script src="ui/app.js?v=218"></script>
 </body>
 </html>

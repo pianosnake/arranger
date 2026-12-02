@@ -35,7 +35,7 @@
     { id: 'prevMain', name: 'Prev. Main Var' }, { id: 'nextMain', name: 'Next Main Var' },
     { id: 'fill', name: 'Fill' }, { id: 'break', name: 'Break' },
     { id: 'endingA', name: 'Ending A' }, { id: 'endingB', name: 'Ending B' }, { id: 'endingC', name: 'Ending C' },
-    { id: 'syncStart', name: 'Sync Start' }, { id: 'soloPerc', name: 'Solo Percussion' }, { id: 'autoFill', name: 'Auto Fill' },
+    { id: 'syncStart', name: 'Sync Start' }, { id: 'soloPerc', name: 'Solo Percussion' },
     { id: 'tapTempo', name: 'Tap Tempo' }, { id: 'tempoDown', name: 'Tempo down' }, { id: 'tempoUp', name: 'Tempo up' },
   ];
   const BY_ID = {};

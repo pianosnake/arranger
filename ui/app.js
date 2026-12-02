@@ -33,7 +33,6 @@
     // every style (a part muted once stayed muted everywhere); that saved setup is dropped. A style's own changes are
     // in its settings (parts), kept by its music hash.
     channelMap: {},
-    autoFill: saved.autoFill == null ? true : !!saved.autoFill,
     chordStart: !!saved.chordStart,              // a chord played while stopped starts the style
     controls: saved.controls || [],              // Controls.toJSON(): [{ action, port, channel, type, number }] (older: an object)
     controlsDevice: saved.controlsDevice || null, // CONTROLS › DEVICE shown: a port ref, { any: true }, or null (pick one)
@@ -49,6 +48,7 @@
     // LAYOUT › SHOW FOLDERS: off there is A to Z here.
     browse: saved.browse === 'genre' ? 'tag' : ['folder', 'tag', 'meter', 'bpm', 'mains', 'none'].indexOf(saved.browse) >= 0 ? saved.browse
       : saved.showFolders === false ? 'none' : 'folder',
+    styleFx: !!saved.styleFx,                    // OUTPUT › STYLE REVERB / CHORUS: send the style's CC 91 / 93 (off: the synth keeps its own)
     playInBackground: !!saved.playInBackground,  // OUTPUT › PLAY IN BACKGROUND: don't stop when the page is hidden
     defaultsAdded: !!saved.defaultsAdded,        // the built-in styles (defaults/) were offered (older versions: once)
     defaultsVersion: saved.defaultsVersion || 0, // the newest built-in styles offered ("since" in defaults/library.json)
@@ -505,7 +505,9 @@
     const merged = JSON.parse(JSON.stringify(state.channelMap));
     const own = (set && set.parts) || {};
     Object.keys(own).forEach((pid) => { merged[pid] = Object.assign({}, merged[pid] || {}, own[pid]); });
-    return new A.ChannelMap(merged, set && set.sounds);
+    const map = new A.ChannelMap(merged, set && set.sounds);
+    map.effects = state.styleFx;
+    return map;
   };
   let channelMap = styleMapFor(null);
   const player = new A.StylePlayer({
@@ -598,6 +600,7 @@
   function renderMemory() {
     $('chord-memory').checked = state.memory;
     $('chord-start').checked = state.chordStart;
+    $('style-fx').checked = state.styleFx;
     $('play-bg').checked = state.playInBackground;
     $('play-bg-note').hidden = !state.playInBackground;
   }
@@ -646,6 +649,13 @@
     save(); connect();
   });
   $('chord-start').addEventListener('change', (ev) => { state.chordStart = ev.target.checked; save(); });
+  // On: the style's reverb and chorus go out again from the next style load or START; off: nothing more is sent (what
+  // the synth has now stays until it's changed there).
+  $('style-fx').addEventListener('change', (ev) => {
+    state.styleFx = ev.target.checked; save();
+    channelMap.effects = state.styleFx;
+    if (player.map) player.map.effects = state.styleFx;
+  });
   $('play-bg').addEventListener('change', (ev) => {
     state.playInBackground = ev.target.checked; save(); renderMemory(); setAhead();
     if (state.playInBackground) startPacer(); else stopPacer();
@@ -947,7 +957,6 @@
     $('start').classList.toggle('on', player.playing);
     $('start').disabled = !current;
     $('sync').checked = sync.armed;
-    $('autofill').checked = state.autoFill;
     $('tempo').textContent = String(Math.round(player.tempo));
     $('vol').textContent = Math.round(player.volume * 100) + '%';
     if (!f || !current) return;
@@ -1017,7 +1026,6 @@
       } else {
         player.load(current.style, channelMap, set.groups);
         player.setNoteFloors(noteFloors(current.style)); player.setNoteCeilings(noteCeilings(current.style));
-        player.flow.autoFill = state.autoFill;
         if (set.tempo) player.setTempo(set.tempo);
         player.setVolume(set.volume != null ? set.volume : 1);
       }
@@ -1325,11 +1333,6 @@
   });
 
   $('sync').addEventListener('change', (ev) => { sync.armed = ev.target.checked && !player.playing; renderTransport(); });
-  $('autofill').addEventListener('change', (ev) => {
-    state.autoFill = ev.target.checked; save();
-    if (player.flow) player.flow.autoFill = state.autoFill;
-    renderTransport();
-  });
   $('style-sections').addEventListener('click', (ev) => {
     const b = ev.target.closest('.sec');
     if (!b || b.disabled) return;
@@ -1459,7 +1462,7 @@
     },
   });
   // Next / previous main variation: the next (A -> B -> C -> D -> A) or previous (A -> D -> C -> B) main the style
-  // has, as if its button was pressed (with a fill when AUTO FILL is on; while stopped it selects it).
+  // has, as if its button was pressed (with a fill; while stopped it selects it).
   function stepMain(dir) {
     const f = player.flow;
     if (!f) return;
@@ -1477,7 +1480,6 @@
     if (id === 'startStop') startStop();
     else if (id === 'startEnding') startEnding();
     else if (id === 'syncStart') $('sync').click();
-    else if (id === 'autoFill') $('autofill').click();
     else if (id === 'tapTempo') tap();
     else if (id === 'tempoDown') changeTempo(player.tempo - 1);
     else if (id === 'tempoUp') changeTempo(player.tempo + 1);

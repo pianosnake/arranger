@@ -11,6 +11,8 @@
 //                                  placeholders a GM player doesn't have). Nothing when program changes are off.
 //   filter(part, event) -> event | null   a pattern's own program / bank changes: kept for GM, dropped when program
 //                                  changes are off or the channel's sound is overridden.
+//   effects                        true (the default): the style's reverb and chorus (CC 91, 93) are sent, in
+//                                  voiceMessages and from the patterns; false: never, so the synth keeps its own.
 //   sound(ch) -> program | null    a channel's sound override: every part on channel ch plays GM program `program`
 //                                  (on channel 10: that GM drum kit) instead of the style's, whatever the style sends
 //   setSound(ch, program | null)   sets or clears it; soundsJSON() -> { ch: program } to save
@@ -98,12 +100,13 @@
         out.push([0xB0 | c, 0, 0], [0xB0 | c, 32, 0], [0xC0 | c, gmProgram(v.msb, v.program, part.role)]);
       }
       [[7, 'volume'], [10, 'pan'], [91, 'reverb'], [93, 'chorus']].forEach(([cc, key]) => {
-        if (v[key] != null) out.push([0xB0 | c, cc, v[key]]);
+        if (v[key] != null && (this.effects !== false || (cc !== 91 && cc !== 93))) out.push([0xB0 | c, cc, v[key]]);
       });
       return out;
     }
 
     filter(part, ev) {
+      if (this.effects === false && ev.type === 'cc' && (ev.cc === 91 || ev.cc === 93)) return null;
       const sendProgram = this.get(part.id).program;
       const isBank = ev.type === 'cc' && (ev.cc === 0 || ev.cc === 32);
       // A pattern's own bank select isn't sent (GM: bank 0 goes with the voice), but its MSB is remembered for the part,
