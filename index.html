@@ -28,7 +28,7 @@
   <link rel="prefetch" href="defaults/styles/WORLD/UK%20RockN.STL?v=1" data-file="styles/WORLD/UK RockN.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/Wien%20Waltz.STL?v=1" data-file="styles/WORLD/Wien Waltz.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/LAMBADA.STL?v=1" data-file="styles/WORLD/LAMBADA.STL">
-  <link rel="stylesheet" href="ui/style.css?v=170">
+  <link rel="stylesheet" href="ui/style.css?v=172">
 </head>
 <body>
   <aside class="side">
@@ -123,33 +123,19 @@
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.3L12 17.1l-5.7 3.1 1.2-6.3-4.7-4.4 6.4-.8z"/></svg>
           </button>
           <span class="style-name" id="style-name">No style loaded</span>
-          <button id="style-edit" class="style-edit" type="button" aria-label="Style info: rename it, tag it" title="Style info: rename it, tag it" hidden>
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>
+          <button id="style-edit" class="style-edit" type="button" aria-label="Style info: tempo, volume, name, tags" title="Style info: tempo, volume, name, tags" hidden>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="s" d="M4 7h16M4 12h16M4 17h16"/><circle cx="15" cy="7" r="2.6"/><circle cx="8.5" cy="12" r="2.6"/><circle cx="13" cy="17" r="2.6"/></svg>
           </button>
         </div>
         <div class="style-sum" id="style-sum">Add styles with + (files) or the folder button, then tap one.</div>
-        <div class="style-pills">
-          <div class="tempo pill">
-            <button id="tempo-down" class="btn" type="button" aria-label="Slower">−</button>
-            <span id="tempo" class="tempo-val" title="Tempo (quarter notes per minute). Tap: the style's own tempo.">120</span>
-            <button id="tempo-up" class="btn" type="button" aria-label="Faster">+</button>
-            <button id="tap" class="btn tap" type="button" title="Tap the beat (quarter notes) to set the tempo">TAP</button>
-          </div>
-          <div class="tempo pill" title="The style's overall volume (scales every part's volume). Saved for this style.">
-            <span class="vol-label">VOL</span>
-            <button id="vol-down" class="btn" type="button" aria-label="Quieter">−</button>
-            <span id="vol" class="tempo-val" title="Tap: back to 100%">100%</span>
-            <button id="vol-up" class="btn" type="button" aria-label="Louder">+</button>
-          </div>
+        <!-- START and PANIC: what's used all the time. Tempo and volume, set once per style, are in the ✎ window. -->
+        <div class="style-go">
+          <button id="start" class="btn big" type="button" title="Starts with the selected intro; stops with the selected ending (tap again during the ending: stop at once). Tap a selected INTRO or ENDING again for none. Space bar: the same.">START</button>
+          <button id="panic" class="btn panic" type="button" title="Stop every note on all 16 channels (all sound off, all notes off, sustain off)">PANIC</button>
         </div>
       </div>
     </section>
     <section class="sections-panel" id="style-sections"></section>
-    <section class="transport">
-      <button id="start" class="btn big" type="button" title="Starts with the selected intro; stops with the selected ending (tap again during the ending: stop at once). Tap a selected INTRO or ENDING again for none. Space bar: the same.">START</button>
-      <label class="check" title="Start with the first chord you play"><input id="sync" type="checkbox"> SYNC START</label>
-      <button id="panic" class="btn panic" type="button" title="Stop every note on all 16 channels (all sound off, all notes off, sustain off)">PANIC</button>
-    </section>
     <section class="parts">
       <button id="parts-toggle" class="parts-bar" type="button" aria-expanded="false" aria-controls="style-parts">
         <span class="parts-bar-title"><svg class="tri" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.2 8.4 5 3 8.8z"/></svg>PARTS</span><span class="parts-bar-sum" id="parts-sum"></span>
@@ -169,12 +155,28 @@
           <button id="info-close" class="btn ed-nav" type="button" aria-label="Close without saving"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
         </span>
       </div>
+      <!-- Tempo and volume: applied and kept for this style as they change (SAVE is for the name and tags). -->
+        <div class="style-pills info-pills">
+          <div class="tempo pill">
+            <span class="vol-label">TEMPO</span>
+            <button id="tempo-down" class="btn" type="button" aria-label="Slower">−</button>
+            <span id="tempo" class="tempo-val" title="Tempo (quarter notes per minute). Tap: the style's own tempo.">120</span>
+            <button id="tempo-up" class="btn" type="button" aria-label="Faster">+</button>
+            <button id="tap" class="btn tap" type="button" title="Tap the beat (quarter notes) to set the tempo">TAP</button>
+          </div>
+          <div class="tempo pill" title="The style's overall volume (scales every part's volume). Saved for this style.">
+            <span class="vol-label">VOL</span>
+            <button id="vol-down" class="btn" type="button" aria-label="Quieter">−</button>
+            <span id="vol" class="tempo-val" title="Tap: back to 100%">100%</span>
+            <button id="vol-up" class="btn" type="button" aria-label="Louder">+</button>
+          </div>
+        </div>
       <label class="field info-field">NAME
         <input id="info-name" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
       </label>
       <div class="note">Leave NAME empty to use the original name.</div>
       <label class="field info-field">TAGS
-        <input id="info-tag" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="New tag: disco, Russian, E80…">
+        <input id="info-tag" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="New tag">
         <button id="info-add" class="btn" type="button">ADD</button>
       </label>
       <div class="chips" id="info-tags"></div>
@@ -216,8 +218,8 @@
           <label class="check" title="Keep the chord when you let go of the keys, as on arranger keyboards.">
             <input id="chord-memory" type="checkbox" checked> CHORD LATCH
           </label>
-          <label class="check" title="While the style is stopped, playing a chord below the split starts it (like SYNC START, but always on).">
-            <input id="chord-start" type="checkbox"> CHORD STARTS STYLE
+          <label class="check" title="While the style is stopped, the first chord you play below the split starts it.">
+            <input id="chord-start" type="checkbox"> SYNC START
           </label>
         </section>
         <section class="set-group">
@@ -290,14 +292,14 @@
   <script src="library/library-backup.js?v=49"></script>
   <script src="play/meter.js?v=4"></script>
   <script src="play/transposer.js?v=3"></script>
-  <script src="play/section-flow.js?v=102"></script>
+  <script src="play/section-flow.js?v=103"></script>
   <script src="play/gm-names.js?v=57"></script>
   <script src="play/channel-map.js?v=70"></script>
-  <script src="play/player.js?v=115"></script>
+  <script src="play/player.js?v=116"></script>
   <script src="synth/sf-synth.js?v=25"></script>
   <script src="play/controls.js?v=78"></script>
   <script src="play/outbox.js?v=6"></script>
   <script src="ui/virtual-list.js?v=1"></script>
-  <script src="ui/app.js?v=218"></script>
+  <script src="ui/app.js?v=222"></script>
 </body>
 </html>

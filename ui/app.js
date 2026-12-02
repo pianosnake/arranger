@@ -956,10 +956,10 @@
       : '<svg class="start-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11.5-6.5z" fill="currentColor"/></svg>START';
     $('start').classList.toggle('on', player.playing);
     $('start').disabled = !current;
-    $('sync').checked = sync.armed;
     $('tempo').textContent = String(Math.round(player.tempo));
     $('vol').textContent = Math.round(player.volume * 100) + '%';
     if (!f || !current) return;
+    keepIntroEnding();
     const pos = player.playing ? player.position(performance.now()) : null;
     const playingId = pos ? pos.section : null;
     Array.from($('style-sections').querySelectorAll('.sec')).forEach((b) => {
@@ -970,7 +970,7 @@
       b.classList.toggle('next', player.playing && !!match(f.after) && !match(f.pending));
       // Outlined: the main START leads to, the intro START plays, the ending STOP plays (that one while playing too).
       b.classList.toggle('sel', !match(playingId) && !(player.playing && match(f.pending)) &&
-        ((!player.playing && kind === 'main' && id === 'main' + f.main) || (!player.playing && id === f.intro) || id === f.ending));
+        ((!player.playing && kind === 'main' && id === 'main' + f.main) || (!player.playing && !!id && id === f.intro) || (!!id && id === f.ending)));   // !!id: FILL / BREAK have none, and none selected is null
     });
   }
 
@@ -1020,11 +1020,12 @@
       channelMap = styleMapFor(set);
       if (player.playing) {
         // Playing: the new style takes over at the next bar line, in its Main A (no intro).
-        player.changeStyle(current.style, channelMap, set.groups, set.tempo);
+        player.changeStyle(current.style, channelMap, set.groups, set.tempo, { intro: set.intro, ending: set.ending });
         player.setNoteFloors(noteFloors(current.style)); player.setNoteCeilings(noteCeilings(current.style));
         player.setVolume(set.volume != null ? set.volume : 1);
       } else {
         player.load(current.style, channelMap, set.groups);
+        player.flow.select(set.intro, set.ending);
         player.setNoteFloors(noteFloors(current.style)); player.setNoteCeilings(noteCeilings(current.style));
         if (set.tempo) player.setTempo(set.tempo);
         player.setVolume(set.volume != null ? set.volume : 1);
@@ -1226,7 +1227,7 @@
     all.sort(BASE_NUM);
     $('info-tags').innerHTML = all.map((t) =>
       `<button class="btn${has.indexOf(t.toLowerCase()) >= 0 ? ' on' : ''}" type="button" data-tag="${esc(t)}" aria-pressed="${has.indexOf(t.toLowerCase()) >= 0}">${esc(t)}</button>`).join('') ||
-      '<span class="note">No tags yet: type one above (a genre, a country, the keyboard it came from…).</span>';
+      '<span class="note">No tags yet.</span>';
     const e = infoFor && library.entries[infoFor];
     const n = e ? folderMates(e).length : 0;
     const b = $('info-folder-tags');
@@ -1332,7 +1333,6 @@
     setStatus('All notes off.');
   });
 
-  $('sync').addEventListener('change', (ev) => { sync.armed = ev.target.checked && !player.playing; renderTransport(); });
   $('style-sections').addEventListener('click', (ev) => {
     const b = ev.target.closest('.sec');
     if (!b || b.disabled) return;
@@ -1357,6 +1357,19 @@
   $('tempo-up').addEventListener('click', (ev) => changeTempo(player.tempo + (ev.shiftKey ? 5 : 1)));
   $('tempo').addEventListener('click', () => { if (current) changeTempo(current.style.tempo); });
   // Style volume: − / + by 10%, 0-150%; a tap on the value goes back to 100%. Saved per style.
+  // The INTRO and ENDING last selected are kept with the style (settings.intro / .ending: a section id, '' for none),
+  // and selected again when it's loaded (SectionFlow.select). Checked whenever the buttons are drawn; saved on a change.
+  // Only once the player has the style: while one plays, a newly picked style waits for the bar line.
+  function keepIntroEnding() {
+    const f = player.flow, id = current.entry.id;
+    if (!f || player.style !== current.style || !library.entries[id]) return;
+    const saved = library.entries[id].settings || {};
+    const intro = f.intro || '', ending = f.ending || '';
+    if (saved.intro === intro && saved.ending === ending) return;
+    if (saved.intro == null && saved.ending == null && intro === (f.oneOf('intro', 'A') || '') && ending === (f.oneOf('ending', 'A') || '')) return;   // still the defaults
+    const settings = Object.assign({}, saved, { intro, ending });
+    library.setSettings(id, settings);
+  }
   let volumeSave = 0;
   function changeVolume(v) {
     if (!current) return;
@@ -1479,7 +1492,11 @@
     if (id === 'prevMain') { stepMain(-1); return; }
     if (id === 'startStop') startStop();
     else if (id === 'startEnding') startEnding();
-    else if (id === 'syncStart') $('sync').click();
+    else if (id === 'syncStart') {
+      // A switch arms a start on the next chord, once (SETTINGS › KEYBOARD › SYNC START: always).
+      sync.armed = !sync.armed && !player.playing;
+      setStatus(sync.armed ? 'Sync start: the next chord starts the style.' : 'Sync start off.');
+    }
     else if (id === 'tapTempo') tap();
     else if (id === 'tempoDown') changeTempo(player.tempo - 1);
     else if (id === 'tempoUp') changeTempo(player.tempo + 1);

@@ -148,7 +148,7 @@ body {
 .sec.next { border-color: var(--accent); }                                       /* where a one-shot goes next */
 .sec.pending { animation: blink .5s steps(1) infinite; }                         /* switches at the next bar line */
 @keyframes blink { 50% { background: var(--accent); color: var(--on-accent); } }
-.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.style-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .btn.big { min-width: 76px; min-height: 34px; font-size: 13px; }
 #start.on { background: #7fd17f; border-color: #7fd17f; color: #0d230d; }
 .tempo { display: flex; align-items: center; gap: 4px; }
@@ -235,7 +235,7 @@ body {
 .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .check.small { gap: 4px; font-size: 9px; }
 .check.small input { width: 13px; height: 13px; }
-.transport .check { font-size: 11px; padding: 0 4px; }
+.style-go .check { font-size: 11px; padding: 0 4px; }
 .part-row .check { flex: none; }
 
 .parts-sound-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -298,11 +298,11 @@ body {
 .sections-panel .sec-mains .sec { width: auto; height: 84px; border-radius: 14px; font-size: 30px; }
 .sections-panel .sec:disabled { opacity: 1; background: #1f2024; border-color: #34363c; color: #5d616b; }
 
-.transport { display: flex; align-items: center; gap: 16px; margin-top: 0; }
-.transport .btn.big { width: 200px; height: 72px; min-height: 72px; border-radius: 14px; font-size: 24px; font-weight: 800; letter-spacing: 1px; }
-.transport .check { font-size: 15px; height: 56px; gap: 10px; }
-.transport .check input { width: 26px; height: 26px; }
-.transport .btn.panic { margin-left: auto; height: 56px; padding: 0 22px; border-radius: 12px; font-size: 16px; }
+.style-go { display: flex; align-items: center; gap: 16px; margin-top: 0; }
+.style-go .btn.big { width: 200px; height: 72px; min-height: 72px; border-radius: 14px; font-size: 24px; font-weight: 800; letter-spacing: 1px; }
+.style-go .check { font-size: 15px; height: 56px; gap: 10px; }
+.style-go .check input { width: 26px; height: 26px; }
+.style-go .btn.panic { margin-left: auto; height: 56px; padding: 0 22px; border-radius: 12px; font-size: 16px; }
 
 /* PARTS: one box, the bar on top and the table opening inside it, under a line. */
 .parts { margin-top: 0; padding-top: 0; display: flex; flex-direction: column; gap: 0; border: 1px solid var(--border); border-radius: 12px;
@@ -344,8 +344,8 @@ label.btn.icon { cursor: pointer; }
   .sections-panel .sec { width: 64px; height: 64px; min-height: 64px; font-size: 22px; }
   .sections-panel .sec.wide { width: auto; flex: 1 1 120px; }
   .sections-panel .sec-mains .sec { height: 76px; }
-  .transport { flex-wrap: wrap; row-gap: 8px; }
-  .transport .btn.big { width: 170px; }
+  .style-go { flex-wrap: wrap; row-gap: 8px; }
+  .style-go .btn.big { width: 170px; }
 }
 .parts-bar-title { white-space: nowrap; flex: none; }
 /* ✕ closes the settings: the same size as the gear that opens them (48 px, 36 px narrow), drawn, not a character. */
@@ -393,10 +393,10 @@ label.btn.icon { cursor: pointer; }
   .sections-panel .sec { width: 56px; height: 56px; min-height: 56px; font-size: 20px; border-radius: 10px; }
   .sections-panel .sec.wide { width: auto; flex: 1 1 100px; font-size: 16px; }
   .sections-panel .sec-mains .sec { width: auto; height: 64px; font-size: 26px; }
-  .transport { gap: 10px; flex-wrap: wrap; }
-  .transport .btn.big { width: 140px; height: 56px; min-height: 56px; font-size: 20px; }
-  .transport .check { height: 44px; font-size: 13px; }
-  .transport .btn.panic { height: 48px; padding: 0 14px; }
+  .style-go { gap: 10px; flex-wrap: wrap; }
+  .style-go .btn.big { width: 140px; height: 56px; min-height: 56px; font-size: 20px; }
+  .style-go .check { height: 44px; font-size: 13px; }
+  .style-go .btn.panic { height: 48px; padding: 0 14px; }
 }
 /* Very narrow: one line per style row: the name, then "4/4 · 124 bpm · Roland" small on the right. */
 @media (max-width: 640px) {
@@ -456,11 +456,11 @@ label.btn.icon { cursor: pointer; }
   .sections-panel .sec.wide { height: 40px; min-height: 40px; font-size: 15px; flex: 1 1 40%; }   /* FILL and BREAK share the next line */
   .sections-panel .sec-mains { gap: 6px; }
   .sections-panel .sec-mains .sec { height: 48px; min-height: 48px; font-size: 22px; border-radius: 10px; }
-  .transport { gap: 8px; flex-wrap: nowrap; }
-  .transport .btn.big { width: 118px; height: 44px; min-height: 44px; font-size: 17px; border-radius: 10px; gap: 8px; }
-  .transport .check { height: 40px; font-size: 11px; gap: 6px; padding: 0; }
-  .transport .check input { width: 22px; height: 22px; }
-  .transport .btn.panic { height: 40px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
+  .style-go { gap: 8px; flex-wrap: nowrap; }
+  .style-go .btn.big { width: 118px; height: 44px; min-height: 44px; font-size: 17px; border-radius: 10px; gap: 8px; }
+  .style-go .check { height: 40px; font-size: 11px; gap: 6px; padding: 0; }
+  .style-go .check input { width: 22px; height: 22px; }
+  .style-go .btn.panic { height: 40px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
   .parts { border-radius: 10px; }
   .parts-bar { height: 40px; padding: 0 12px; font-size: 13px; gap: 10px; }
   #style-parts { padding: 8px 12px; }
@@ -550,11 +550,11 @@ label.btn { cursor: pointer; }
   .sections-panel .sec-mains { gap: 6px; }
   .sections-panel .sec-mains .sec { height: 44px; min-height: 44px; font-size: 22px; border-radius: 10px; }
 
-  .transport { gap: 8px; flex-wrap: nowrap; }
-  .transport .btn.big { width: 118px; height: 44px; min-height: 44px; font-size: 17px; border-radius: 10px; gap: 8px; }
-  .transport .check { height: 40px; font-size: 11px; gap: 6px; padding: 0; }
-  .transport .check input { width: 22px; height: 22px; }
-  .transport .btn.panic { height: 40px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
+  .style-go { gap: 8px; flex-wrap: nowrap; }
+  .style-go .btn.big { width: 118px; height: 44px; min-height: 44px; font-size: 17px; border-radius: 10px; gap: 8px; }
+  .style-go .check { height: 40px; font-size: 11px; gap: 6px; padding: 0; }
+  .style-go .check input { width: 22px; height: 22px; }
+  .style-go .btn.panic { height: 40px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
   .parts-bar { height: 36px; padding: 0 12px; font-size: 13px; gap: 10px; }
   .parts-bar-sum { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .info-row:empty, .msgs:empty { display: none; }
@@ -573,9 +573,17 @@ label.btn { cursor: pointer; }
 #pane-settings .ctl-row select { font-size: 13px; }
 
 /* ✎ by the style's name, and its window: NAME, TAGS (every tag a button, lit when the style has it), SAVE. */
-.style-edit { flex: none; background: none; border: 0; cursor: pointer; padding: 4px; color: var(--text-dim); line-height: 0; }
-.style-edit svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.style-edit:active { color: var(--accent); }
+/* The style's settings (tempo, VOL, name, tags): sliders, a button the size of the gear (40 px, 32 narrow). */
+.style-edit { flex: none; width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; color: var(--text); line-height: 0; }
+.style-edit svg { width: 22px; height: 22px; }
+.style-edit svg .s { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.style-edit svg circle { fill: currentColor; }
+.style-edit:active { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 640px), (min-width: 641px) and (max-width: 1024px), (min-width: 641px) and (max-height: 500px) {
+  .style-edit { width: 34px; height: 34px; }
+  .style-edit svg { width: 20px; height: 20px; }
+}
 .modal-panel.info-panel { max-width: 480px; display: flex; flex-direction: column; gap: 10px; }
 .info-field { font-size: 12px; }
 .info-field input {
@@ -780,3 +788,7 @@ label.btn { cursor: pointer; }
 .acc.sharp .bar { stroke-width: 2.1; stroke-linecap: butt; }
 /* Diminished: a small raised circle (B°7), drawn like the other signs. */
 .dimo { display: inline-block; width: .34em; height: .34em; margin: 0 .02em; vertical-align: .62em; fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+/* START and PANIC at the foot of the STYLE box (the row of their own is gone); tempo and VOL in the ✎ window. */
+.style-panel .style-go { margin-top: auto; padding-top: 4px; }
+.info-pills { margin: 0 0 4px; gap: 8px; }

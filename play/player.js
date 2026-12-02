@@ -136,13 +136,15 @@
       return true;
     }
 
-    changeStyle(style, channelMap, groups, tempo) {
+    // pick (optional): { intro, ending } selected before for this style (SectionFlow.select).
+    changeStyle(style, channelMap, groups, tempo, pick) {
       if (!this.playing) {
         this.load(style, channelMap, groups);
+        if (pick) this.flow.select(pick.intro, pick.ending);
         if (tempo) this.setTempo(tempo);
         return;
       }
-      this.nextStyle = { style, map: channelMap, groups, tempo };
+      this.nextStyle = { style, map: channelMap, groups, tempo, pick };
       this.onChange();
     }
     // At a bar line: the next style replaces the current one, starting at its Main A.
@@ -155,6 +157,7 @@
       this.meter = new Meter(next.style.timeSig[0], next.style.timeSig[1], next.style.ppq, next.groups);
       this.flow = new SectionFlow(next.style.order);
       this.flow.autoFill = autoFill;
+      if (next.pick) this.flow.select(next.pick.intro, next.pick.ending);
       this.flow.press('main', 'A');
       const intro = this.flow.intro;                 // straight into Main A (no intro); the intro stays selected
       this.flow.intro = null;

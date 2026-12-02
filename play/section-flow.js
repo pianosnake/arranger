@@ -62,6 +62,12 @@
       const best = ms.slice().sort((a, b) => Math.abs(LETTERS.indexOf(a) - k) - Math.abs(LETTERS.indexOf(b) - k))[0];
       return 'main' + best;
     }
+    // The intro / ending selected before (kept per style): an id this style has, or '' for none; anything else (not
+    // saved, or a section the style no longer has) keeps the default.
+    select(intro, ending) {
+      if (intro === '') this.intro = null; else if (intro && this.has[intro] && kindOf(intro) === 'intro') this.intro = intro;
+      if (ending === '') this.ending = null; else if (ending && this.has[ending] && kindOf(ending) === 'ending') this.ending = ending;
+    }
     // A section of a kind for a letter: kind+letter, else the nearest letter of that kind.
     oneOf(kind, letter) {
       if (this.has[kind + letter]) return kind + letter;
