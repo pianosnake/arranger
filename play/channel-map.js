@@ -100,7 +100,7 @@
         out.push([0xB0 | c, 0, 0], [0xB0 | c, 32, 0], [0xC0 | c, gmProgram(v.msb, v.program, part.role)]);
       }
       [[7, 'volume'], [10, 'pan'], [91, 'reverb'], [93, 'chorus']].forEach(([cc, key]) => {
-        if (v[key] != null && (this.effects !== false || (cc !== 91 && cc !== 93))) out.push([0xB0 | c, cc, v[key]]);
+        if (v[key] != null && (this.effects !== false || (cc !== 91 && cc !== 93))) out.push([0xB0 | c, cc, Math.max(0, Math.min(127, v[key] | 0))]);
       });
       return out;
     }

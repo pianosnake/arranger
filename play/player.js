@@ -54,10 +54,13 @@
   const TAKE_BACK = 1;               // ms: a note-off at least this long after its note-on (see end)
   const ORDER = { off: 0, ctl: 1, on: 2 };
 
+  // Data bytes are 0-127: some broken style files have controller values above that (expression up to 229, reverb
+  // 130, seen in the user's collection 2026-12-01), which would make an invalid message; they're held at 127.
+  const d7 = (v) => Math.max(0, Math.min(127, v | 0));
   function eventBytes(ev, ch) {
     const c = ch - 1;
-    if (ev.type === 'cc') return [0xB0 | c, ev.cc, ev.value];
-    if (ev.type === 'program') return [0xC0 | c, ev.program];
+    if (ev.type === 'cc') return ev.cc >= 0 && ev.cc <= 127 ? [0xB0 | c, ev.cc, d7(ev.value)] : null;
+    if (ev.type === 'program') return [0xC0 | c, d7(ev.program)];
     if (ev.type === 'pitchBend') return [0xE0 | c, ev.value & 0x7F, (ev.value >> 7) & 0x7F];
     return null;
   }
@@ -122,7 +125,7 @@
       const batch = [];
       this.style.parts.forEach((p) => this.map.voiceMessages(p).forEach((m) => batch.push({ time: t0 - START_DELAY, kind: 'ctl', data: m })));
       this.levels(t0 - START_DELAY, batch, true);
-      this.neutral(t0 - START_DELAY, batch);
+      this.neutral(t0 - START_DELAY, batch, true);
       this.history = [];
       this.newSeg(first, t0);
       this.playing = true;
@@ -160,7 +163,7 @@
       this.tempo = Math.max(20, Math.min(400, next.tempo || next.style.tempo));
       next.style.parts.forEach((p) => this.map.voiceMessages(p).forEach((m) => batch.push({ time: at, kind: 'ctl', data: m })));
       this.levels(at, batch, true);
-      this.neutral(at, batch);
+      this.neutral(at, batch, true);
       if (!first) { this.releaseAll(at, batch); this.playing = false; this.stopAt = at; return false; }
       this.newSeg(first, at);
       return true;
@@ -176,7 +179,7 @@
       const batch = [];
       this.releaseAll(this.clock(), batch);
       this.ahead = [];
-      if (was) this.neutral(this.clock(), batch);
+      if (was) this.neutral(this.clock(), batch, true);
       this.flush(batch);
       this.seg = null;
       if (was) this.onChange();
@@ -386,16 +389,23 @@
       });
     }
 
-    // Pitch bend back to the centre and the mod wheel to 0 on the style's channels. A pattern that bends or adds
-    // vibrato (Survive Disco's Intro B guitar) sets them back at its end, but not when it's cut short by STOP, a style
-    // change or the next section: the channel then stayed bent / wobbling ("a siren") until the page was reloaded.
-    neutral(at, batch) {
+    // Pitch bend back to the centre, the mod wheel to 0 and the sustain pedal up on the style's channels. A pattern
+    // that bends or adds vibrato (Survive Disco's Intro B guitar) sets them back at its end, but not when it's cut short
+    // by STOP, a style change or the next section: the channel then stayed bent / wobbling ("a siren") until the page
+    // was reloaded; a pedal held down (47 styles use CC 64) left notes ringing. `full` (START, STOP, a style change):
+    // the sound shaping some styles send (resonance 71, release 72, attack 73, brightness 74: 130-470 of 4,500 styles)
+    // back to the middle too, so it doesn't carry over to the next style or what you play. Not between sections: a
+    // section may rely on its style's earlier setting. Values already there aren't sent again (repeats).
+    neutral(at, batch, full) {
       const done = {};
       this.style.parts.forEach((p) => {
         const ch = this.map.get(p.id).channel;
         if (!ch || done[ch]) return;
         done[ch] = true;
-        batch.push({ time: at, kind: 'ctl', data: [0xE0 | (ch - 1), 0, 64] }, { time: at, kind: 'ctl', data: [0xB0 | (ch - 1), 1, 0] });
+        const c = ch - 1;
+        batch.push({ time: at, kind: 'ctl', data: [0xE0 | c, 0, 64] }, { time: at, kind: 'ctl', data: [0xB0 | c, 1, 0] },
+          { time: at, kind: 'ctl', data: [0xB0 | c, 64, 0] });
+        if (full) [71, 72, 73, 74].forEach((n) => batch.push({ time: at, kind: 'ctl', data: [0xB0 | c, n, 64] }));
       });
     }
 
@@ -452,7 +462,7 @@
         if (next === 'stop') {
           this.flushOffs(at, batch);
           this.releaseAll(at, batch);
-          this.neutral(at, batch);
+          this.neutral(at, batch, true);
           this.playing = false;
           if (this.handle != null) { this.timer.cancel(this.handle); this.handle = null; }
           this.stopAt = at;
