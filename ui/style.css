@@ -112,7 +112,8 @@ body {
   text-transform: uppercase; padding: 0 6px; border-bottom: 1px solid #4a3b22;
 }
 /* The open / closed triangle (folder headers, PARTS): drawn, so it has a real size on iOS; turned down when open. */
-.tri { width: 14px; height: 14px; flex: none; fill: currentColor; transition: transform .15s; }
+/* One triangle everywhere (style folders, CHORDS, PARTS): 16 px, turned down when open. */
+.tri { width: 16px; height: 16px; flex: none; fill: currentColor; transition: transform .15s; }
 [aria-expanded="true"] .tri { transform: rotate(90deg); }
 .folder-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .folder-count { color: var(--text-dim); font-weight: 400; }
@@ -309,7 +310,6 @@ body {
 .parts-bar { flex: none; display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 18px; margin: 0; width: 100%; border: 0; border-radius: 0;
   background: none; color: var(--text-dim); font: 16px var(--ui-font); cursor: pointer; text-align: left; }
 .parts-bar-title { display: inline-flex; align-items: center; gap: 8px; font: 700 13px var(--ui-font); letter-spacing: 1px; color: var(--accent-soft); }
-.parts-bar .tri { width: 16px; height: 16px; }
 #style-parts { background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 10px 18px; }
 .part-row { font-size: 15px; padding: 4px 0; }
 .part-row select { height: 36px; font-size: 16px; }
@@ -524,7 +524,7 @@ label.btn { cursor: pointer; }
 
   .main { padding: 8px; gap: 8px; }
   .top-row { flex-direction: row; gap: 8px; }
-  .chord-panel { width: 150px; padding: 6px 10px; justify-content: center; }
+  .chord-panel { width: 230px; padding: 6px 10px; justify-content: center; }   /* room for CHORDS and a 4/4 or 6/8 counter on one line */
   .chord-panel .chord-label, .style-panel > .chord-label, .style-sum { display: none; }
   .chord { font-size: 40px; min-height: 40px; }
   .chord-panel .counter { margin: 2px 0 0; font-size: 14px; min-height: 0; }
@@ -608,10 +608,10 @@ label.btn { cursor: pointer; }
 .sort select { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; -webkit-appearance: none; appearance: none; font-size: 16px; }
 
 /* The style list on phones: upright (640 px wide or less) and on their side (wider, 400 px tall or less). It leaves
-   the page for a drawer that slides in from the left; the STYLES tab at the top left, beside CHORD, opens it; picking
+   the page for a drawer that slides in from the left; the books button beside the gear opens it; picking
    a style, ✕, Escape or a tap on the dark backdrop closes it (app.js: html.styles-open). iPads keep the list in its
    column and never show the tab. */
-.styles-head, .styles-tab, .styles-scrim { display: none; }
+.styles-head, .styles-scrim, .brand .side-books { display: none; }
 @media (max-width: 640px), (min-width: 641px) and (max-height: 400px) {
   .main { position: relative; }
   #pane-styles {
@@ -630,26 +630,36 @@ label.btn { cursor: pointer; }
   .styles-scrim { display: block; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(0, 0, 0, .5);
     opacity: 0; pointer-events: none; transition: opacity .22s; }
   .styles-open .styles-scrim { opacity: 1; pointer-events: auto; }
-  .styles-tab {
-    display: block; position: relative; flex: none; width: 26px; z-index: 39; padding: 0; overflow: hidden;
-    background: var(--accent); color: var(--on-accent); border: 0; border-radius: 0 9px 9px 0; cursor: pointer;
-    font: 800 11px var(--ui-font); letter-spacing: 1.5px; box-shadow: 2px 0 8px rgba(0, 0, 0, .4);
-  }
-  /* The word turned to read down the tab. A rotation, not writing-mode: iOS 15 WebKit ignores vertical writing-mode
-     on buttons (the word came out flat on the iPad). */
-  .styles-tab-text { position: absolute; top: 50%; left: 50%; white-space: nowrap; line-height: 1;
-    -webkit-transform: translate(-50%, -50%) rotate(90deg); transform: translate(-50%, -50%) rotate(90deg); }
-  .styles-open .styles-tab { visibility: hidden; }
+  .brand .side-books { display: flex; }
+  .side-books svg .cover { fill: currentColor; }
+  .side-books svg .pages { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .styles-open .side-books { color: var(--accent); }
+  .brand .side-books svg { width: 22px; height: 22px; }
   html.styles-open, html.styles-open body { overflow: hidden; }   /* the page behind doesn't scroll */
+  /* SETTINGS: the same kind of drawer, from the right (the gear's side); app.js adds .closing to slide it back out. */
+  #settings-modal { padding: 0; justify-content: flex-end; align-items: stretch; overflow: hidden; background: rgba(0, 0, 0, .5);
+    -webkit-animation: drawer-fade .22s ease; animation: drawer-fade .22s ease; }
+  #pane-settings { width: 92%; max-width: 420px; min-height: 0; height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    border: 0; border-left: 4px solid var(--side-dark); border-radius: 0; box-shadow: -6px 0 20px rgba(0, 0, 0, .5);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) 12px;
+    -webkit-animation: drawer-in-right .22s ease; animation: drawer-in-right .22s ease; }
+  #settings-modal .settings-grid { grid-template-columns: minmax(0, 1fr); }
+  #settings-modal .set-group.wide #controls-list { columns: auto; }
+  #settings-modal.closing { background: rgba(0, 0, 0, 0); transition: background .22s; }
+  #settings-modal.closing #pane-settings { -webkit-transform: translateX(105%); transform: translateX(105%); transition: transform .22s ease; }
 }
-/* Upright: CHORD and STYLE are stacked, so the tab sits over the page's left edge beside CHORD only (top: .main's
-   padding); STYLE and everything below keep the full width. */
+@-webkit-keyframes drawer-in-right { from { -webkit-transform: translateX(105%); } to { -webkit-transform: none; } }
+@keyframes drawer-in-right { from { transform: translateX(105%); } to { transform: none; } }
+@-webkit-keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Upright: the books between the connection status and the gear, on the header's one line. */
 @media (max-width: 640px) {
-  .styles-tab { position: absolute; left: 0; top: 8px; height: 64px; }
-  .chord-panel { margin-left: 22px; min-height: 64px; }
+  .side { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .brand .side-books { grid-column: 3; grid-row: 1; }
+  .brand .side-gear:not(.side-books) { grid-column: 4; }
 }
-/* On its side: the logo, the connection and the gear on one slim line across the top (the list column is gone), and
-   the tab, first in the CHORD / STYLE row, as tall as they are and against the screen's left edge. */
+/* On its side: the logo, the connection, the books and the gear on one slim line across the top (the list column is
+   gone). */
 @media (min-width: 641px) and (max-height: 400px) {
   body { flex-direction: column; }
   .side { width: auto; height: auto; flex: none; flex-direction: row; align-items: center; gap: 10px;
@@ -658,7 +668,6 @@ label.btn { cursor: pointer; }
   .status-line { order: 1; flex: 1; min-width: 0; }
   .brand .side-gear { order: 2; margin-left: 0; }
   .main { flex: 1; min-height: 0; }
-  .styles-tab { align-self: stretch; margin-left: -8px; }   /* -8px: .main's padding, so it meets the edge */
 }
 
 /* PARTS on a phone upright (about 330 px inside the box): the five small columns tightened (the headings wrap to two
@@ -683,3 +692,91 @@ label.btn { cursor: pointer; }
 /* Desktop: style files dragged over the page: the style list and the STYLE box take them (app.js: drop-here). */
 .side.drop-here, .style-panel.drop-here { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .side.drop-here { background: #2a2418; }
+
+/* ---------- CHORDS pad (app.js: renderPad) ----------
+   The chord box's header: ▸ CHORDS (the triangle turns down when open, like PARTS) and the bar / beat counter at its
+   right; the chord under them. Open (.pad-open), the pad takes the box's place: the header, then the chord with the
+   KEY controls beside it, then eight chords in two rows with the quality bar (M / 7 / △ / 6, m / m7 / m9, ø / °7) of
+   the selected pad at their right. The box grows to share the row with STYLE (on a phone it's full width anyway). */
+.top-row .chord-panel { flex-direction: column; }
+/* The header wraps: a counter too long to sit beside CHORDS (7/8, 11/8 in a narrow box) takes a line of its own,
+   right-aligned, rather than being cut; only one wider than the whole box shrinks (app.js: fitCounter). Its dots run
+   left to right inside it so anything too wide overflows on the right, where fitCounter measures it. */
+.chord-head { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.chords-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 28px; margin: -4px 0 -2px -4px; padding: 0 6px 0 4px;
+  background: none; border: 0; border-radius: 6px; color: var(--accent-soft); cursor: pointer;
+  font: 700 11px var(--ui-font); letter-spacing: .8px;
+}
+.chords-tab:active { background: var(--border); }
+.chord-panel .chord-head .counter { flex: 0 0 auto; max-width: 100%; margin: 0 0 0 auto; min-height: 0; font-size: 16px; justify-content: flex-start; }
+.chord-panel > .chord { margin: auto 0; }   /* in the middle of the room under the header */
+@media (max-width: 640px) {
+  .top-row .chord-panel { align-items: center; gap: 2px; padding: 6px 10px; }
+  .chord-panel .chord-head .counter { font-size: 14px; }
+}
+@media (min-width: 641px) and (max-height: 500px) {
+  .chord-panel .chord-head .counter { font-size: 13px; }
+}
+.pad-keyrow, .pad-body { display: none; }
+.chord-panel.pad-open {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head head" "chord key" "pad pad";
+  align-items: center; gap: 6px 12px; width: auto; flex: 1 1 58%; padding: 8px 10px;
+}
+.chord-panel.pad-open .chord-head { grid-area: head; }
+.top-row .chord-panel.pad-open + .style-panel { flex: 1 1 42%; }
+.chord-panel.pad-open .chord-label { display: none; }
+.chord-panel.pad-open .chord { grid-area: chord; margin: 0; font-size: 30px; line-height: 1; min-height: 0; width: auto; min-width: 3em; text-align: left; }
+.chord-panel.pad-open .pad-keyrow { grid-area: key; display: flex; }
+.chord-panel.pad-open .pad-body { grid-area: pad; display: flex; }
+.pad-keyrow { align-items: center; gap: 6px; font: 700 11px var(--ui-font); color: var(--text-dim); letter-spacing: .8px; }
+.pad-keyrow .btn { width: 36px; height: 32px; min-height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.pad-keyrow .btn svg { width: 12px; height: 12px; fill: currentColor; }
+.pad-key { font: 700 18px var(--lcd-font); color: var(--lcd-text); min-width: 40px; text-align: center; letter-spacing: 0; }
+.pad-body { gap: 8px; }   /* display: only open (above) */
+.pad-grid { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pad-chord {
+  position: relative; height: 72px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel);
+  color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-family: var(--ui-font); -webkit-touch-callout: none;
+}
+.pad-chord b { font: 700 24px var(--ui-font); white-space: nowrap; }
+.pad-chord b.long { font-size: 18px; }   /* five letters or more (F#m7, AbM7 fit as they are) */
+.pad-chord small { position: absolute; top: 4px; left: 7px; font: 600 12px var(--ui-font); color: var(--text-dim); }   /* the numeral */
+.pad-chord.out small { color: #c08a6a; }   /* outside the key */
+.pad-chord.sel { box-shadow: inset 0 0 0 2px var(--accent-soft); }   /* the pad the quality bar shows */
+.pad-chord.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pad-chord.on small { color: #7a5410; }
+/* The quality bar at the pad's right, as tall as the two rows of chords: M, m, ø in one column (each steps on when
+   tapped again; its label shows the step). */
+.pad-quality { flex: none; width: 56px; display: grid; grid-template-columns: 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.pad-quality button { min-height: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text-dim);
+  font: 700 14px var(--ui-font); cursor: pointer; padding: 0; }
+.pad-quality button.on { background: #4a3a22; border-color: var(--accent); color: var(--accent-soft); }
+@media (min-width: 641px) and (max-height: 500px), (min-width: 641px) and (max-width: 1024px) {
+  .pad-chord { height: 60px; }
+  .pad-chord b { font-size: 20px; }
+}
+@media (max-width: 640px) {
+  .pad-grid { gap: 6px; }
+  .pad-chord { height: 58px; }
+  .pad-body { gap: 6px; }
+  .pad-quality { width: 46px; gap: 3px; }
+  .pad-quality button { font-size: 13px; border-radius: 7px; }
+  .pad-chord b { font-size: 19px; }
+  .pad-chord b.long { font-size: 15px; }
+  .pad-chord small { top: 3px; left: 6px; font-size: 10px; }
+  .pad-keylabel { display: none; }   /* the line above the pad is short: the arrows and the key say it */
+  .chord-panel.pad-open { gap: 6px 8px; padding: 6px 8px; }
+  .chord-panel.pad-open .chord { font-size: 26px; }
+}
+
+/* Major 7 drawn as a triangle in chord names (app.js: chordHtml), sized and coloured with the text. */
+.tri7 { display: inline-block; width: .62em; height: .62em; margin-left: .05em; vertical-align: .05em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.pad-quality .tri7 { width: 13px; height: 13px; margin: 0; vertical-align: -1px; }
+/* Flat and sharp signs in chord names (app.js: accHtml), sized and coloured with the text. */
+.acc { display: inline-block; width: .4em; height: .78em; vertical-align: -.02em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.acc.sharp { width: .5em; vertical-align: .02em; stroke-width: 1.1; }
+.acc.sharp .bar { stroke-width: 2.1; stroke-linecap: butt; }
+/* Diminished: a small raised circle (B°7), drawn like the other signs. */
+.dimo { display: inline-block; width: .34em; height: .34em; margin: 0 .02em; vertical-align: .62em; fill: none; stroke: currentColor; stroke-width: 1.8; }

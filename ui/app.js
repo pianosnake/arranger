@@ -39,6 +39,12 @@
     controlsDevice: saved.controlsDevice || null, // CONTROLS › DEVICE shown: a port ref, { any: true }, or null (pick one)
     collapsed: saved.collapsed || {},            // style list: group -> collapsed (a folder's name, or 'tag:disco', 'bpm:80', …)
     partsOpen: !!saved.partsOpen,                // the PARTS table shown (the bar opens / closes it)
+    padOpen: !!saved.padOpen,                    // the CHORDS pad shown (its tab opens / closes it)
+    padKey: Number.isInteger(saved.padKey) ? saved.padKey : 0,   // the pad's key, a pitch class (0 = C)
+    // Per key (0-11): pad index -> its quality where the quality bar changed it ('', '7', 'M7', 'm', 'm7', 'm9', 'm7b5',
+    // 'dim7'). An older save kept one set for every key: it goes to the key it was saved in.
+    padTypes: saved.padTypes || (saved.padType ? { [Number.isInteger(saved.padKey) ? saved.padKey : 0]: saved.padType } : {}),
+    padSel: Number.isInteger(saved.padSel) ? saved.padSel : 2,   // the pad the quality bar shows (the last one pressed; I at first)
     // SORT (the lines by the star): the style list grouped by folder, tag, meter, bpm or main variations, or 'none' (A to Z). Older versions had
     // LAYOUT › SHOW FOLDERS: off there is A to Z here.
     browse: saved.browse === 'genre' ? 'tag' : ['folder', 'tag', 'meter', 'bpm', 'mains', 'none'].indexOf(saved.browse) >= 0 ? saved.browse
@@ -54,7 +60,7 @@
   // ---------- chords and keyboard ----------
   const detector = new A.ChordDetector({
     memory: state.memory,
-    onChord: (c) => { renderChord(c); player.setChord(c); },     // null (memory off, keys up): rhythm only
+    onChord: (c) => { renderChord(c); player.setChord(c); markPad(); },     // null (memory off, keys up): rhythm only
     // SYNC START (once) or CHORD STARTS STYLE (always): a chord while stopped starts the style.
     onPress: () => {
       if (!current || player.playing || !(sync.armed || state.chordStart)) return;
@@ -75,13 +81,117 @@
 
   // The chord name, shrunk to fit its box when it's long (Bbm7b5/Ab): from the full size down in 4 px steps, 28 px at
   // the least.
+  // Chord names are spelled with flats (Db, Gb, not C#, F#). As shown: flats and sharps as the music signs, major 7
+  // as a triangle (C△, Am△ for mM7), half-diminished as ø (Bø, Bø/F). The signs are drawn (small SVGs sized with the
+  // text), not typed: symbol characters come out tiny or low on the iPad. M7#11 and the like keep their letters.
+  const TRI7_SVG = '<svg class="tri7" viewBox="0 0 14 14" aria-label="major 7"><path d="M7 1.8 12.6 12H1.4z"/></svg>';
+  const FLAT_SVG = '<svg class="acc" viewBox="0 0 8 16" aria-label="flat"><path d="M2 .8v14c3.6-1.7 5.2-3.7 5.2-5.4 0-1.5-1-2.3-2.3-2.3-1.1 0-2.2.6-2.9 1.6"/></svg>';
+  const SHARP_SVG = '<svg class="acc sharp" viewBox="0 0 10 16" aria-label="sharp"><path d="M3.6 1.5v13.2M6.6 1v13.2"/><path class="bar" d="M1.4 6.6 8.8 4.9M1.4 11.2l7.4-1.7"/></svg>';
+  const DIM_SVG = '<svg class="dimo" viewBox="0 0 10 10" aria-label="diminished"><circle cx="5" cy="5" r="3.4"/></svg>';
+  // Text with b / # (and markers for the triangle and the diminished circle) as HTML: every other character escaped.
+  const accHtml = (text) => text.split('').map((ch) => (ch === 'b' ? FLAT_SVG : ch === '#' ? SHARP_SVG : ch === '\u0001' ? TRI7_SVG
+    : ch === '\u0002' ? DIM_SVG : esc(ch))).join('');
+  // Diminished as a small raised circle: B°7 (dim7), B° (dim).
+  const chordHtml = (name) => accHtml(name.replace(/m7b5(?=\/|$)/, 'ø').replace(/M7(?=\/|$)/, '\u0001').replace(/dim(7?)(?=\/|$)/, '\u0002$1'));
   function renderChord(c) {
     const el = $('chord');
-    el.textContent = c ? N.chordName(c) : '–';
+    el.innerHTML = c ? chordHtml(N.chordName(c, 'flats')) : '–';
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize) || 92;
     while (el.scrollWidth > el.clientWidth + 1 && size > 28) { size -= 4; el.style.fontSize = size + 'px'; }
   }
+
+  // ---------- CHORDS pad ----------
+  // Eight chords of a key, for playing without a keyboard: B♭ F C G on top, Dm Am Em Bm below (in C; they move with
+  // the key). A tap plays the chord as if its keys were pressed (detector.play: SYNC START, CHORD STARTS STYLE and the
+  // chord change on the beat work the same) and selects the pad. The bar at the side shows the selected pad's quality
+  // (M, which steps on to 7, M7 and 6 when tapped again; m, to m7 and m9; ø = half-diminished, m7b5, to dim7); tapping
+  // another quality changes that pad (kept for the key shown: each key remembers its own qualities), and the chord
+  // at once if it's the one playing.
+  // The pad shows its chord with that quality, and its numeral (IV, iv, …; chords outside the key in a warmer colour).
+  // ‹ › move the key by fifths; holding a pad makes its root the key. The CHORDS tab inside the chord box's right edge
+  // shows or hides the pad (remembered): open, the pad takes the box's place, with the chord and the counter shrunk
+  // to a line above it.
+  const PAD = [   // [semitones from the key, quality by default, numeral (upper case)]
+    [10, '', 'bVII'], [5, '', 'IV'], [0, '', 'I'], [7, '7', 'V'],
+    [2, 'm', 'II'], [9, 'm', 'VI'], [4, 'm', 'III'], [11, 'm', 'VII']];
+  // The quality bar: [type, label], three buttons that each step on when tapped again, the label showing the step:
+  // M, 7, M7 (a triangle), 6, M; m, m7, m9, m; ø (half-diminished), dim7 (°7), ø.
+  const QUALITIES = [['', 'M'], ['m', 'm'], ['m7b5', 'ø']];
+  const CYCLES = { '': ['', '7', 'M7', '6'], m: ['m', 'm7', 'm9'], m7b5: ['m7b5', 'dim7'] };
+  const MINORS = CYCLES.m;
+  // A pad's quality in the key shown: what the bar set for this key, else its default. Each key keeps its own.
+  const keyTypes = () => state.padTypes[state.padKey] || {};
+  const padType = (k) => (k in keyTypes() ? keyTypes()[k] : PAD[k][1]);
+  const isMinor = (type) => MINORS.indexOf(type) >= 0 || type === 'm7b5' || type === 'dim7';
+  // In the key: I, IV, V as major chords (V7 too); ii, iii, vi as minor ones; vii half-diminished.
+  const padInKey = (k) => (padType(k) === 'm7b5' ? [11] : padType(k) === 'dim7' ? [] : isMinor(padType(k)) ? [2, 4, 9] : [0, 5, 7]).indexOf(PAD[k][0]) >= 0;
+  const padChord = (k) => ({ root: (state.padKey + PAD[k][0]) % 12, type: padType(k), bass: null });
+  function renderPad() {
+    const panel = document.querySelector('.chord-panel'), was = panel.classList.contains('pad-open');
+    panel.classList.toggle('pad-open', state.padOpen);
+    $('chords-tab').setAttribute('aria-expanded', String(state.padOpen));
+    if (was !== state.padOpen) { renderChord(detector.chord); counterFit = ''; lastCounter = ''; }   // sized again for the box
+    if (!state.padOpen) return;
+    $('pad-key').innerHTML = accHtml(N.pcName(state.padKey, 'flats'));
+    $('pad-grid').innerHTML = PAD.map((p, k) => {
+      const numeral = isMinor(padType(k)) ? p[2].replace(/[IV]+/, (r) => r.toLowerCase()) : p[2];   // bVII -> bvii
+      const name = N.chordName(padChord(k), 'flats'), shown = name.replace(/m7b5$/, 'ø').replace(/M7$/, '△').replace(/dim/, '°');   // its width, for the font size
+      return `<button type="button" class="pad-chord${padInKey(k) ? '' : ' out'}${k === state.padSel ? ' sel' : ''}" data-pad="${k}">` +
+        `<small>${accHtml(numeral)}</small><b${shown.length > 4 ? ' class="long"' : ''}>${chordHtml(name)}</b></button>`;
+    }).join('');
+    const sel = padType(state.padSel);
+    $('pad-quality').innerHTML = QUALITIES.map((q) => {
+      const cycle = CYCLES[q[0]], on = cycle.indexOf(sel) >= 0;
+      const label = !on || sel === q[0] ? q[1] : chordHtml(sel);   // the step it's at (7, △, 6, m7, m9, °7)
+      return `<button type="button" class="${on ? 'on' : ''}" data-type="${q[0]}" aria-pressed="${on}">${label}</button>`;
+    }).join('');
+    markPad();
+  }
+  // The pad of the chord playing (from a pad or the keyboard) lit; only classes change (called on every chord).
+  function markPad() {
+    if (!state.padOpen) return;
+    const now = detector.chord;
+    Array.prototype.forEach.call($('pad-grid').children, (b) => {
+      b.classList.toggle('on', !!now && N.sameChord(padChord(Number(b.getAttribute('data-pad'))), now));
+    });
+  }
+  $('chords-tab').addEventListener('click', () => { state.padOpen = !state.padOpen; save(); renderPad(); });
+  $('pad-key-down').addEventListener('click', () => { state.padKey = (state.padKey + 5) % 12; save(); renderPad(); });
+  $('pad-key-up').addEventListener('click', () => { state.padKey = (state.padKey + 7) % 12; save(); renderPad(); });
+  let padHold = null, padHeld = false;
+  $('pad-grid').addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('.pad-chord');
+    padHeld = false;
+    if (!b) return;
+    clearTimeout(padHold);
+    padHold = setTimeout(() => {
+      padHeld = true;
+      state.padKey = padChord(Number(b.getAttribute('data-pad'))).root; save(); renderPad();
+    }, 550);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => $('pad-grid').addEventListener(t, () => clearTimeout(padHold)));
+  $('pad-grid').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.pad-chord');
+    if (!b) return;
+    if (padHeld) { padHeld = false; return; }       // the hold changed the key: not a tap
+    const k = Number(b.getAttribute('data-pad'));
+    if (k !== state.padSel) { state.padSel = k; save(); renderPad(); }
+    detector.play(padChord(k));
+  });
+  $('pad-quality').addEventListener('click', (ev) => {
+    const q = ev.target.closest('[data-type]');
+    if (!q) return;
+    const k = state.padSel, playing = !!detector.chord && N.sameChord(padChord(k), detector.chord);
+    let type = q.getAttribute('data-type');
+    const cycle = CYCLES[type], at = cycle ? cycle.indexOf(padType(k)) : -1;
+    if (at >= 0) type = cycle[(at + 1) % cycle.length];   // tapped again: the next step (7, △, 6, M; m7, m9, m; °7, ø)
+    const types = Object.assign({}, keyTypes());
+    if (type === PAD[k][1]) delete types[k]; else types[k] = type;
+    if (Object.keys(types).length) state.padTypes[state.padKey] = types; else delete state.padTypes[state.padKey];
+    save(); renderPad();
+    if (playing) detector.play(padChord(k));        // the chord playing takes its new quality at once
+  });
 
   // ---------- MIDI ----------
   const midi = { access: null, input: null, output: null };
@@ -491,16 +601,25 @@
     $('play-bg').checked = state.playInBackground;
     $('play-bg-note').hidden = !state.playInBackground;
   }
-  // The settings open as a window over the whole page; ✕, Escape or a tap on the dark background closes it.
+  // The settings open as a window over the whole page; ✕, Escape or a tap on the dark background closes it. On phones
+  // (the same sizes as the style drawer) they're a drawer that slides in from the right, under the gear, and slides
+  // back out on closing (.closing plays that, then the window is hidden).
+  const phoneDrawer = window.matchMedia('(max-width: 640px), (min-width: 641px) and (max-height: 400px)');
+  let settingsClosing = null;
   function showSettings(on) {
-    $('settings-modal').hidden = !on;
+    const m = $('settings-modal');
+    clearTimeout(settingsClosing); settingsClosing = null;
+    m.classList.remove('closing');
+    if (on || m.hidden || !phoneDrawer.matches) m.hidden = !on;
+    else { m.classList.add('closing'); settingsClosing = setTimeout(() => { m.hidden = true; m.classList.remove('closing'); settingsClosing = null; }, 220); }
     $('side-gear').setAttribute('aria-pressed', String(on));
   }
+  const settingsOpen = () => !$('settings-modal').hidden && !settingsClosing;
 
-  $('side-gear').addEventListener('click', () => showSettings($('settings-modal').hidden));
+  $('side-gear').addEventListener('click', () => showSettings(!settingsOpen()));
   $('settings-close').addEventListener('click', () => showSettings(false));
   $('settings-modal').addEventListener('click', (ev) => { if (ev.target === $('settings-modal')) showSettings(false); });
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('settings-modal').hidden) showSettings(false); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && settingsOpen()) showSettings(false); });
   $('kb-port').addEventListener('change', (ev) => {
     const ins = midi.access ? A.MidiPorts.list(midi.access.inputs) : [];
     const p = chosen(ins, ev.target.value);
@@ -1055,8 +1174,8 @@
     showStyles(false);                                // the narrow screen's drawer: the chosen style is on view
     loadStyle(row.getAttribute('data-id'));
   });
-  // Narrow screens (640 px or less): the style list is a drawer (style.css), opened by the STYLES tab on the left
-  // edge; ✕, Escape, a tap on the dark backdrop or picking a style closes it. Wider screens never show the tab.
+  // Narrow screens (640 px or less): the style list is a drawer (style.css), opened by the books button beside
+  // the gear; ✕, Escape, a tap on the dark backdrop or picking a style closes it. Wider screens never show the button.
   function showStyles(on) {
     document.documentElement.classList.toggle('styles-open', on);
     $('styles-tab').setAttribute('aria-expanded', String(on));
@@ -1552,6 +1671,7 @@
 
   fillMenus();
   renderChord(null);
+  renderPad();
   renderStyle();
   renderControls();
   openLibrary();

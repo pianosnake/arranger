@@ -16,6 +16,8 @@
 // timer: { set(fn, ms) -> handle, clear(handle) }, setTimeout by default (tests pass a fake one).
 // Callbacks: onChord(chord) when it changes (null: released with memory off), onPress(chord) after every key press
 // that gave a chord, even the same one (Sync Start), onKeys(held) on every key change.
+//   play(chord)        a chord chosen without keys (the CHORDS pad): becomes the chord as if played, with the same
+//                      callbacks (onChord when it changes, onPress always). It stays until keys or another pad change it.
 // Loaded as a classic script (window.Arranger.ChordDetector) or with require() in Node (tests).
 (function () {
   'use strict';
@@ -121,6 +123,11 @@
       this.onPress(c);
     }
   }
+  ChordDetector.prototype.play = function (c) {
+    if (!c) return;
+    if (!N.sameChord(c, this.chord)) { this.chord = c; this.onChord(c); }
+    this.onPress(c);
+  };
   ChordDetector.recognise = recognise;
 
   if (isNode) module.exports = ChordDetector;
