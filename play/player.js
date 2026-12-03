@@ -399,6 +399,8 @@
     // the sound shaping some styles send (resonance 71, release 72, attack 73, brightness 74: 130-470 of 4,500 styles)
     // back to the middle too, so it doesn't carry over to the next style or what you play. Not between sections: a
     // section may rely on its style's earlier setting. Values already there aren't sent again (repeats).
+    // 71-74 only on a channel a style has actually set them on (shaped): sent to every channel at each START, the
+    // Alesis Fusion in GM mode played UK Rock'N's drums "like gunshots" (that style never sends them, 2026-12-03).
     neutral(at, batch, full) {
       const done = {};
       this.style.parts.forEach((p) => {
@@ -408,7 +410,7 @@
         const c = ch - 1;
         batch.push({ time: at, kind: 'ctl', data: [0xE0 | c, 0, 64] }, { time: at, kind: 'ctl', data: [0xB0 | c, 1, 0] },
           { time: at, kind: 'ctl', data: [0xB0 | c, 64, 0] });
-        if (full) [71, 72, 73, 74].forEach((n) => batch.push({ time: at, kind: 'ctl', data: [0xB0 | c, n, 64] }));
+        if (full) [71, 72, 73, 74].forEach((n) => batch.push({ time: at, kind: 'ctl', data: [0xB0 | c, n, 64], shape: true }));
       });
     }
 
@@ -544,6 +546,10 @@
           const ch = (m.data[0] & 0x0F) + 1;
           this.baseVolume[ch] = m.data[2];
           if (this.volume !== 1) m.data = [m.data[0], 7, Math.max(0, Math.min(127, Math.round(m.data[2] * this.volume)))];
+        }
+        if (m.kind === 'ctl' && (m.data[0] & 0xF0) === 0xB0 && m.data[1] >= 71 && m.data[1] <= 74) {
+          const k = (m.data[0] & 0x0F) + ':' + m.data[1], shaped = this.shaped || (this.shaped = {});
+          if (m.shape) { if (!shaped[k]) return; delete shaped[k]; } else shaped[k] = true;
         }
         if (m.kind === 'ctl' && this.repeats(m.data)) return;
         this.out(m.data, m.time);
