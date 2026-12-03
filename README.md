@@ -1,4 +1,4 @@
-# Arranger
+# Pianosnake Arranger
 
 Live at https://pianosnake.github.io/arranger/
 
