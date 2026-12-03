@@ -323,7 +323,7 @@ body {
 
 .settings-head-btns { display: flex; gap: 8px; }
 .settings-head-btns .btn { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
-#midi-refresh.spin svg { animation: spin .4s linear; }
+#midi-refresh.spin svg, #out-refresh.spin svg { animation: spin .4s linear; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Hidden from sight but not display:none (file inputs opened through their label). */
@@ -364,9 +364,9 @@ label.btn.icon { cursor: pointer; }
 /* Playing: the button reads STOP and turns red. */
 #start.on { background: #e0514a; border-color: #e0514a; color: #fff; }
 #start { display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
-#start .start-icon { width: 0.9em; height: 0.9em; flex: none; }
-/* The small refresh button after the keyboard PORT menu. */
-#midi-refresh.port-refresh { width: 30px; height: 30px; min-height: 30px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; margin-left: 6px; }
+#start .start-icon { width: 1.2em; height: 1.2em; flex: none; }   /* ▶ / ■ large in the button */
+/* The small refresh buttons after the KEYBOARD and OUTPUT PORT menus. */
+.field .btn.port-refresh { width: 30px; height: 30px; min-height: 30px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; margin-left: 6px; }
 /* Very narrow (Split View beside a chord chart, phones): the performance controls first and compact enough to fit
    one screen: chord + keyboard + counter on one line, the style name and pills, every section button, START; the
    PARTS bar and the style list come after (the page scrolls). */
@@ -641,8 +641,8 @@ label.btn { cursor: pointer; }
   .side-books svg .cover { fill: currentColor; }
   .side-books svg .pages { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .styles-open .side-books { color: var(--accent); border-color: var(--accent); }
-  /* At the STYLE box's top right, the size of the sliders button beside the name. */
-  .side-books { display: flex; flex: none; margin-left: auto; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center;
+  /* Right after the sliders button beside the name, the same size. */
+  .side-books { display: flex; flex: none; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 8px; color: var(--text); cursor: pointer; }
   .side-books svg { width: 22px; height: 22px; }
   html.styles-open, html.styles-open body { overflow: hidden; }   /* the page behind doesn't scroll */
@@ -787,3 +787,32 @@ label.btn { cursor: pointer; }
 /* START and PANIC at the foot of the STYLE box (the row of their own is gone); tempo and VOL in the ✎ window. */
 .style-panel .style-go { margin-top: auto; padding-top: 4px; }
 .info-pills { margin: 0 0 4px; gap: 8px; }
+/* The tempo between START and PANIC, compact: − 124 + TAP in a slim pill (VOL is in the sliders window). Where the
+   box is too narrow for all three on a line (iPad Split View), PANIC wraps under, still at the right. */
+.style-panel .style-go { flex-wrap: wrap; row-gap: 6px; }
+.style-go .go-tempo { padding: 2px; gap: 2px; border-radius: 22px; }
+.style-go .go-tempo .btn { width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 16px; font-size: 18px; }
+.style-go .go-tempo .btn.tap { width: auto; padding: 0 10px; font-size: 12px; }
+.style-go .go-tempo .tempo-val { font-size: 17px; min-width: 36px; }
+@media (min-width: 1025px) and (min-height: 501px) {
+  .style-go .go-tempo { padding: 3px; gap: 4px; border-radius: 26px; }
+  .style-go .go-tempo .btn { width: 42px; height: 42px; min-height: 42px; border-radius: 21px; font-size: 22px; }
+  .style-go .go-tempo .btn.tap { padding: 0 14px; font-size: 14px; }
+  .style-go .go-tempo .tempo-val { font-size: 22px; min-width: 50px; }
+}
+@media (max-width: 640px) {
+  .style-go .btn.big { width: 104px; }
+}
+/* Phones (upright or on their side, the drawer sizes): START / STOP and PANIC as icons alone (▶ on green, ■ on red,
+   a red warning triangle) to save room, spaced apart so a thumb doesn't hit the wrong one. Wider: the words. */
+.panic-icon { display: none; }
+@media (max-width: 640px), (min-width: 641px) and (max-height: 400px) {
+  .style-go .go-word { display: none; }
+  .style-panel .style-go { gap: 16px; justify-content: space-between; }   /* ▶, tempo, ⚠ evenly apart */
+  .style-panel .style-go .btn.panic { margin-left: 0; }
+  .style-go .btn.big { width: 64px; }
+  .style-go .btn.big .start-icon { width: 28px; height: 28px; }
+  .style-go .btn.panic { width: 48px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .panic-icon { display: block; width: 28px; height: 28px; fill: currentColor; }   /* a warning triangle, the ! cut out */
+  .style-go .go-tempo { gap: 6px; }
+}

@@ -259,10 +259,10 @@
     midi.access.onstatechange = connect;
     connect();
   }
-  // The refresh button in the settings: asks the browser for MIDI access again (some, like the iOS Web MIDI Browser
+  // The refresh buttons in the settings (after the KEYBOARD and OUTPUT port menus): ask the browser for MIDI access again (some, like the iOS Web MIDI Browser
   // app, only list devices connected since then that way) and rebuilds every port menu. The choices stay.
-  async function refreshMidi() {
-    const b = $('midi-refresh');
+  async function refreshMidi(ev) {
+    const b = (ev && ev.currentTarget) || $('midi-refresh');
     b.classList.add('spin');
     if (navigator.requestMIDIAccess) {
       try {
@@ -279,6 +279,7 @@
     setTimeout(() => b.classList.remove('spin'), 400);
   }
   $('midi-refresh').addEventListener('click', refreshMidi);
+  $('out-refresh').addEventListener('click', refreshMidi);
 
   // ---------- built-in synth ----------
   // OUTPUT › SOUND: SOUNDFONT plays the style here, through FluidSynth (WebAssembly) and a .sf2 bank. The bank
@@ -307,7 +308,7 @@
       put: (name, file) => run('readwrite', (st) => st.put({ name, file }, 'current')),
     };
   })();
-  const sfView = { msg: '', warn: false, loading: false, tapShown: '' };
+  const sfView = { msg: '', warn: false, loading: false };
   const startWait = { timer: null, until: 0 };   // a start waiting for the sound to come back (waitForSound)
   function sfMsg(text, warn) { sfView.msg = text; sfView.warn = !!warn; renderSynth(); }
   function renderSynth() {
@@ -320,11 +321,6 @@
     let text = sfView.msg, warn = sfView.warn;
     if (synth.status === 'error') { text = `The synth didn't start: ${synth.error}`; warn = true; } else if (synth.status === 'starting') text = 'Starting the synth…';
     else if (!synth.bankName && !sfView.loading && !warn) text = 'Choose a General MIDI bank (.sf2).';
-    const needTap = on && !!synth.bankName && (synth.suspended() || synth.status === 'stalled');
-    if (needTap) { text = 'Tap anywhere on the page to start the sound.'; warn = true; }
-    // The same in the header, where it's seen while playing (the settings are usually closed).
-    const tapText = !needTap ? '' : startWait.timer != null ? 'Tap the page to start the sound: the style starts then.' : 'Tap the page to start the sound';
-    if (tapText !== sfView.tapShown) { sfView.tapShown = tapText; setStatus(tapText || (midi.input ? midi.input.name : '')); }
     $('sf-status').hidden = !on || !text;
     $('sf-status').textContent = text;
     $('sf-status').classList.toggle('warn', warn);
@@ -360,7 +356,7 @@
     if (player.playing && midi.output === synth) player.stop();
     await synth.restart();
     synthBooted = false;
-    if (state.outMode === 'synth') { await bootSynth(); sfMsg('The sound had stopped: the synth was started again.', true); }
+    if (state.outMode === 'synth') await bootSynth();   // quietly: it's usually just a tap turning the sound back on
     rebuilding = false;
   }
   let synthBooted = false;
@@ -560,7 +556,7 @@
   // Back from the background on the iPad, iOS keeps the built-in synth's audio off until a tap on the page; a MIDI
   // key or switch doesn't count. A style started then played into the stopped synth, and its notes all came out at
   // once on the next tap (2026-11-26). So a start while the sound is off (START from a controller, SYNC START, a
-  // chord) waits instead: the header asks for a tap, and the style starts as soon as the sound is back and the
+  // chord) waits instead (no 'tap the page' line: START on the screen is that tap), and the style starts as soon as the sound is back and the
   // synth's clock is measured again, so it starts on time. Pressing START again cancels; so does the background.
   const soundOff = () => midi.output === synth && (synth.suspended() || synth.status !== 'ready');
   function stopWaiting(msg) {
@@ -582,8 +578,7 @@
       stopWaiting(midi.input ? midi.input.name : '');
       startStop();
     }, 50);
-    renderSynth();                                 // the header asks for the tap, saying the style starts then
-    if (!sfView.tapShown) setStatus('Waiting for the sound to start…');
+    setStatus('Waiting for the sound to start…');
   }
 
   // ---------- settings pane ----------
@@ -952,8 +947,9 @@
     const f = player.flow;
     // A drawn triangle / square (not ▶ ■, which iOS can turn into emoji), then the word.
     $('start').innerHTML = player.playing
-      ? '<svg class="start-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="currentColor"/></svg>STOP'
-      : '<svg class="start-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11.5-6.5z" fill="currentColor"/></svg>START';
+      ? '<svg class="start-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="currentColor"/></svg><span class="go-word">STOP</span>'
+      : '<svg class="start-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11.5-6.5z" fill="currentColor"/></svg><span class="go-word">START</span>';
+    $('start').setAttribute('aria-label', player.playing ? 'Stop' : 'Start');   // phones: the icon alone (style.css: .go-word)
     $('start').classList.toggle('on', player.playing);
     $('start').disabled = !current;
     $('tempo').textContent = String(Math.round(player.tempo));
