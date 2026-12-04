@@ -43,14 +43,14 @@ SOUND: SOUNDFONT › BANK › CHOOSE…** The bank is kept on the device and loa
   - [Musical Artifacts](https://musical-artifacts.com/): many free banks; search for "sf2" or "general midi".
   - [Polyphone's SoundFont list](https://www.polyphone.io/en/soundfonts).
 
-**Playing through the built-in synth is probably best.** It needs nothing else, and the page times every note
+**Playing through the built-in synth is easiest.** It needs no other dependency, and the page times every note
 itself. With MIDI PORT the timing also depends on the browser's MIDI path and the synth on the other end, which
 varies a lot (some iOS Web MIDI apps send notes unevenly). Use MIDI PORT when you want a particular synth: a
 hardware module, or a soundfont / sampler app or plugin.
 
 ## Best setups
 
-1. **Desktop (best):** Chrome or Edge on a Mac or PC, the keyboard on USB, the built-in synth with a good bank.
+1. **Desktop (best):** Chrome or Edge on a Mac or PC, the keyboard on USB, the built-in synth with a good bank, like MuseScore's.
    For other sounds, MIDI PORT into a DAW or a software synth (on a Mac through the IAC Driver, on Windows through
    [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)).
 2. **Android:** Chrome, the keyboard on a USB-OTG adapter or Bluetooth MIDI, the built-in synth. Chrome's menu ›
