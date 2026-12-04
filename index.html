@@ -5,8 +5,22 @@
   <title>Pianosnake Arranger</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <link rel="icon" href="images/icon-192.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">   <!-- Add to Home Screen on iPhone / iPad -->
+  <link rel="canonical" href="https://pianosnake.com/arranger/">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#24262b">
+  <!-- The preview when the link is shared (Facebook, Messages, X, Slack): full addresses, the image 1200 x 630 and under 300 KB (WhatsApp). -->
+  <meta name="description" content="Plays Yamaha and Roland accompaniment styles along with the chords you play on a MIDI keyboard.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pianosnake">
+  <meta property="og:title" content="Pianosnake Arranger">
+  <meta property="og:description" content="Plays Yamaha and Roland accompaniment styles along with the chords you play on a MIDI keyboard.">
+  <meta property="og:url" content="https://pianosnake.com/arranger/">
+  <meta property="og:image" content="https://pianosnake.com/arranger/images/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Pianosnake Arranger: Yamaha and Roland accompaniment styles, played along with the chords on your MIDI keyboard">
+  <meta name="twitter:card" content="summary_large_image">
   <!-- The files the page fetches by script (the built-in bank and styles), named here so that an app saving the
        page for offline use (MIDIWeb) saves them too. The page fetches each one through its link (fetchDefault in
        ui/app.js, by data-file), so a saved copy that renames them (MIDIWeb turns ?v=1 into a name) still finds
@@ -28,7 +42,7 @@
   <link rel="prefetch" href="defaults/styles/WORLD/UK%20RockN.STL?v=1" data-file="styles/WORLD/UK RockN.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/Wien%20Waltz.STL?v=1" data-file="styles/WORLD/Wien Waltz.STL">
   <link rel="prefetch" href="defaults/styles/WORLD/LAMBADA.STL?v=1" data-file="styles/WORLD/LAMBADA.STL">
-  <link rel="stylesheet" href="ui/style.css?v=180">
+  <link rel="stylesheet" href="ui/style.css?v=192">
 </head>
 <body>
   <aside class="side">
@@ -101,15 +115,14 @@
           <div class="counter" id="counter"></div>
         </div>
         <div class="chord" id="chord">–</div>
-        <div class="pad-keyrow"><span class="pad-keylabel">KEY</span>
-          <button id="pad-key-down" class="btn" type="button" aria-label="Key a fifth down" title="Hold a chord to make it the key"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M7 1.2 1.6 5 7 8.8z"/></svg></button>
-          <span class="pad-key" id="pad-key">C</span>
-          <button id="pad-key-up" class="btn" type="button" aria-label="Key a fifth up" title="Hold a chord to make it the key"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.2 8.4 5 3 8.8z"/></svg></button>
-        </div>
+        <!-- The selected pad's quality (the last pad pressed): M (again: 7, M7, 6), m (again: m7, m9), ø (half-diminished; again: dim7). -->
+        <div class="pad-quality" id="pad-quality" role="group" aria-label="Quality of the selected chord"></div>
+        <!-- The chords between the key arrows: ◀ a fifth down, ▶ a fifth up. The key's name is kept, not shown. -->
         <div class="pad-body" id="pad-body">
+          <button id="pad-key-down" class="btn pad-key-btn" type="button" aria-label="Key a fifth down" title="Key a fifth down (or hold a chord to make it the key)"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M7 1.2 1.6 5 7 8.8z"/></svg></button>
           <div class="pad-grid" id="pad-grid"></div>
-          <!-- The selected pad's quality (the last pad pressed): M (again: 7, M7, 6), m (again: m7, m9), ø (half-diminished; again: dim7). -->
-          <div class="pad-quality" id="pad-quality" role="group" aria-label="Quality of the selected chord"></div>
+          <button id="pad-key-up" class="btn pad-key-btn" type="button" aria-label="Key a fifth up" title="Key a fifth up (or hold a chord to make it the key)"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.2 8.4 5 3 8.8z"/></svg></button>
+          <span class="pad-key" id="pad-key" hidden>C</span>
         </div>
       </div>
       <div class="style-panel">
@@ -144,7 +157,7 @@
     <section class="sections-panel" id="style-sections"></section>
     <section class="parts">
       <button id="parts-toggle" class="parts-bar" type="button" aria-expanded="false" aria-controls="style-parts">
-        <span class="parts-bar-title"><svg class="tri" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.2 8.4 5 3 8.8z"/></svg>PARTS</span><span class="parts-bar-sum" id="parts-sum"></span>
+        <span class="parts-bar-title"><svg class="tri" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.2 8.4 5 3 8.8z"/></svg>MIXER</span><span class="parts-bar-sum" id="parts-sum"></span>
       </button>
       <div id="style-parts" hidden></div>
     </section>
@@ -162,14 +175,13 @@
         </span>
       </div>
       <!-- Volume: applied and kept for this style as it changes (SAVE is for the name and tags). -->
-        <div class="style-pills info-pills">
-          <div class="tempo pill" title="The style's overall volume (scales every part's volume). Saved for this style.">
-            <span class="vol-label">VOL</span>
-            <button id="vol-down" class="btn" type="button" aria-label="Quieter">−</button>
-            <span id="vol" class="tempo-val" title="Tap: back to 100%">100%</span>
-            <button id="vol-up" class="btn" type="button" aria-label="Louder">+</button>
-          </div>
+      <div class="field info-field" title="The style's overall volume (scales every part's volume). Saved for this style.">VOLUME
+        <div class="tempo pill info-vol">
+          <button id="vol-down" class="btn" type="button" aria-label="Quieter">−</button>
+          <span id="vol" class="tempo-val" title="Tap: back to 100%">100%</span>
+          <button id="vol-up" class="btn" type="button" aria-label="Louder">+</button>
         </div>
+      </div>
       <label class="field info-field">NAME
         <input id="info-name" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
       </label>
@@ -229,7 +241,7 @@
               <option value="synth">SOUNDFONT</option>
             </select>
           </label>
-          <label class="field" id="out-port-field" title="Where the style plays: a synth, or the host's MIDI input. Each part has its own channel (see PARTS under the keyboard).">PORT
+          <label class="field" id="out-port-field" title="Where the style plays: a synth, or the host's MIDI input. Each part has its own channel (see MIXER under the sections).">PORT
             <select id="out-port"></select>
             <button id="out-refresh" class="btn port-refresh" type="button" aria-label="Refresh the MIDI ports" title="Get a fresh list of MIDI ports">
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
@@ -302,6 +314,6 @@
   <script src="play/controls.js?v=78"></script>
   <script src="play/outbox.js?v=6"></script>
   <script src="ui/virtual-list.js?v=1"></script>
-  <script src="ui/app.js?v=228"></script>
+  <script src="ui/app.js?v=236"></script>
 </body>
 </html>

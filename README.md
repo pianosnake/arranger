@@ -12,15 +12,54 @@ A Web MIDI page that plays Yamaha `.sty` and Roland `.stl` / `.sth` accompanimen
 ## Features
 
 1. **Learn MIDI controls:** any button can be assigned to a CC, a note or a program change from any MIDI device, so foot switches, pads and knobs can run the arranger.
-2. **Yamaha and Roland styles,** supported including odd meters. Upload your own. You can download some free Yamaha styles from [here](https://www.jjazzlab.org/en/resources/).
-3. **Chord detection** below a split point, with chord latch, inversions and slash chords.
-4. **Arranger sections:** intros, mains, fills, break and endings, with auto fill, sync start and "chord starts style".
-5. **Built-in synth** with a General MIDI SoundFont, or your own `.sf2`.
+2. **Yamaha and Roland styles,** including odd meters (see [Supported styles](#supported-styles)). Upload your own. You can download some free Yamaha styles from [here](https://www.jjazzlab.org/en/resources/).
+3. **Chord detection** below a split point, with chord latch, inversions and slash chords, or tap chords on the screen.
+4. **Arranger sections:** intros, mains, fills, break and endings, with sync start ("chord starts style"). The last intro and ending you picked are remembered for each style.
+5. **Built-in synth** with a General MIDI SoundFont, or your own `.sf2` (see [Sound](#sound)).
 6. **MIDI out:** each part on its own channel, with program change, mute and velocity per part.
 7. **Tempo** with + / −, tap tempo, and volume, remembered for each style.
 8. **Style library:** folders, search, favorites, your own names and tags for styles (a genre, a country, the keyboard it came from), browsing by folder, tag, meter, tempo or number of main variations, and zip backup, starting with 10 styles.
 
+## Supported styles
 
-It needs a browser with Web MIDI: desktop Chrome or Edge, Android Chrome or on the iPad / iPhone inside a [Web MIDI](https://apps.apple.com/us/app/web-midi-browser/id953846217) or [MIDI Web](https://midiweb.app/) browser app. MIDI Web also supports background playing for iOS.
+- **Yamaha:** `.sty`, `.prs`, `.bcs`, `.sst` (SFF1 and SFF2 styles from the PSR, Tyros and Genos families).
+- **Roland:** `.stl` (the EM-2000 / EM-50 / G-800 era, `G8` and `EV` files) and `.sth`.
+- **Zip files** of styles, and the arranger's own backups. Files are recognised by their content, not their name.
 
-On Android, Chrome's menu › **Add to Home screen** installs it as a full-screen app that also works with no internet.
+## Sound
+
+**How it sounds depends almost entirely on the SoundFont.** The styles are only notes and settings; the SoundFont
+supplies every instrument. The bank that comes with the page (FreeFont, 3 MB) is small so that it loads fast,
+and it sounds like it. A better General MIDI bank makes the same style sound like a different arranger.
+
+The built-in synth is [FluidSynth](https://www.fluidsynth.org/) 2.4.6 compiled to WebAssembly, run through
+[js-synthesizer](https://github.com/jet2jet/js-synthesizer). To use your own bank: **SETTINGS › OUTPUT ›
+SOUND: SOUNDFONT › BANK › CHOOSE…** The bank is kept on the device and loads again next time.
+
+- Only `.sf2` banks work. Convert `.sf3` or `.dls` to `.sf2` with [Polyphone](https://www.polyphone.io/) (free).
+- A bank takes about its file size in memory. Banks of several hundred MB may not load on phones and iPads.
+- Where to get General MIDI SoundFonts:
+  - [GeneralUser GS](https://schristiancollins.com/generaluser.php): about 30 MB, well balanced, a good first upgrade.
+  - [Musical Artifacts](https://musical-artifacts.com/): many free banks; search for "sf2" or "general midi".
+  - [Polyphone's SoundFont list](https://www.polyphone.io/en/soundfonts).
+
+**Playing through the built-in synth is probably best.** It needs nothing else, and the page times every note
+itself. With MIDI PORT the timing also depends on the browser's MIDI path and the synth on the other end, which
+varies a lot (some iOS Web MIDI apps send notes unevenly). Use MIDI PORT when you want a particular synth: a
+hardware module, or a soundfont / sampler app or plugin.
+
+## Best setups
+
+1. **Desktop (best):** Chrome or Edge on a Mac or PC, the keyboard on USB, the built-in synth with a good bank.
+   For other sounds, MIDI PORT into a DAW or a software synth (on a Mac through the IAC Driver, on Windows through
+   [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)).
+2. **Android:** Chrome, the keyboard on a USB-OTG adapter or Bluetooth MIDI, the built-in synth. Chrome's menu ›
+   **Add to Home screen** installs it as a full-screen app that also works with no internet.
+3. **iPhone / iPad:** Safari has no Web MIDI, so open the page in a Web MIDI browser app:
+   [MIDI Web](https://midiweb.app/) (it also keeps playing in the background, and can save the page for offline use) or
+   [Web MIDI Browser](https://apps.apple.com/us/app/web-midi-browser/id953846217). Use the built-in synth: the
+   accompaniment is scheduled ahead, so it plays on time. iOS only starts the page's sound after a tap on the page
+   (START counts), and the ring / silent switch can mute it. For other synths in AUM, MIDI Web's AUM plugin sends
+   the notes to them on time.
+
+It needs a browser with Web MIDI: desktop Chrome or Edge, Android Chrome, or a Web MIDI browser app on iOS (above).

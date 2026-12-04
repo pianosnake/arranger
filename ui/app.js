@@ -40,9 +40,11 @@
     partsOpen: !!saved.partsOpen,                // the PARTS table shown (the bar opens / closes it)
     padOpen: !!saved.padOpen,                    // the CHORDS pad shown (its tab opens / closes it)
     padKey: Number.isInteger(saved.padKey) ? saved.padKey : 0,   // the pad's key, a pitch class (0 = C)
-    // Per key (0-11): pad index -> its quality where the quality bar changed it ('', '7', 'M7', 'm', 'm7', 'm9', 'm7b5',
-    // 'dim7'). An older save kept one set for every key: it goes to the key it was saved in.
-    padTypes: saved.padTypes || (saved.padType ? { [Number.isInteger(saved.padKey) ? saved.padKey : 0]: saved.padType } : {}),
+    // Pad index -> its quality where the quality bar changed it ('', '7', 'M7', 'm', 'm7', 'm9', 'm7b5', 'dim7'), the
+    // same in every key: V set to 7 stays V7 when the key moves. Older saves: padTypes kept one set per key (the set
+    // of the key shown is kept), and before that padType held one set.
+    padQualities: saved.padQualities ||
+      (saved.padTypes ? saved.padTypes[Number.isInteger(saved.padKey) ? saved.padKey : 0] : saved.padType) || {},
     padSel: Number.isInteger(saved.padSel) ? saved.padSel : 2,   // the pad the quality bar shows (the last one pressed; I at first)
     // SORT (the lines by the star): the style list grouped by folder, tag, meter, bpm or main variations, or 'none' (A to Z). Older versions had
     // LAYOUT › SHOW FOLDERS: off there is A to Z here.
@@ -92,7 +94,7 @@
   const accHtml = (text) => text.split('').map((ch) => (ch === 'b' ? FLAT_SVG : ch === '#' ? SHARP_SVG : ch === '\u0001' ? TRI7_SVG
     : ch === '\u0002' ? DIM_SVG : esc(ch))).join('');
   // Diminished as a small raised circle: B°7 (dim7), B° (dim).
-  const chordHtml = (name) => accHtml(name.replace(/m7b5(?=\/|$)/, 'ø').replace(/M7(?=\/|$)/, '\u0001').replace(/dim(7?)(?=\/|$)/, '\u0002$1'));
+  const chordHtml = (name) => accHtml(name.replace(/m7b5(?=\/|$)/, 'ø').replace(/M7(?=\/|$)/, '\u0001').replace(/dim7?(?=\/|$)/, '\u0002'));   // dim and dim7: the circle alone
   function renderChord(c) {
     const el = $('chord');
     el.innerHTML = c ? chordHtml(N.chordName(c, 'flats')) : '–';
@@ -106,9 +108,9 @@
   // the key). A tap plays the chord as if its keys were pressed (detector.play: SYNC START, CHORD STARTS STYLE and the
   // chord change on the beat work the same) and selects the pad. The bar at the side shows the selected pad's quality
   // (M, which steps on to 7, M7 and 6 when tapped again; m, to m7 and m9; ø = half-diminished, m7b5, to dim7); tapping
-  // another quality changes that pad (kept for the key shown: each key remembers its own qualities), and the chord
+  // another quality changes that pad (kept when the key moves: V7 stays V7), and the chord
   // at once if it's the one playing.
-  // The pad shows its chord with that quality, and its numeral (IV, iv, …; chords outside the key in a warmer colour).
+  // The pad shows its chord with that quality, and its numeral (IV, iv, …).
   // ‹ › move the key by fifths; holding a pad makes its root the key. The CHORDS tab inside the chord box's right edge
   // shows or hides the pad (remembered): open, the pad takes the box's place, with the chord and the counter shrunk
   // to a line above it.
@@ -116,16 +118,13 @@
     [10, '', 'bVII'], [5, '', 'IV'], [0, '', 'I'], [7, '7', 'V'],
     [2, 'm', 'II'], [9, 'm', 'VI'], [4, 'm', 'III'], [11, 'm', 'VII']];
   // The quality bar: [type, label], three buttons that each step on when tapped again, the label showing the step:
-  // M, 7, M7 (a triangle), 6, M; m, m7, m9, m; ø (half-diminished), dim7 (°7), ø.
+  // M, 7, M7 (a triangle), 6, M; m, m7, m9, m; ø (half-diminished), dim7 (shown as °), ø.
   const QUALITIES = [['', 'M'], ['m', 'm'], ['m7b5', 'ø']];
   const CYCLES = { '': ['', '7', 'M7', '6'], m: ['m', 'm7', 'm9'], m7b5: ['m7b5', 'dim7'] };
   const MINORS = CYCLES.m;
-  // A pad's quality in the key shown: what the bar set for this key, else its default. Each key keeps its own.
-  const keyTypes = () => state.padTypes[state.padKey] || {};
-  const padType = (k) => (k in keyTypes() ? keyTypes()[k] : PAD[k][1]);
+  // A pad's quality: what the bar set for it, else its default. The same in every key.
+  const padType = (k) => (k in state.padQualities ? state.padQualities[k] : PAD[k][1]);
   const isMinor = (type) => MINORS.indexOf(type) >= 0 || type === 'm7b5' || type === 'dim7';
-  // In the key: I, IV, V as major chords (V7 too); ii, iii, vi as minor ones; vii half-diminished.
-  const padInKey = (k) => (padType(k) === 'm7b5' ? [11] : padType(k) === 'dim7' ? [] : isMinor(padType(k)) ? [2, 4, 9] : [0, 5, 7]).indexOf(PAD[k][0]) >= 0;
   const padChord = (k) => ({ root: (state.padKey + PAD[k][0]) % 12, type: padType(k), bass: null });
   function renderPad() {
     const panel = document.querySelector('.chord-panel'), was = panel.classList.contains('pad-open');
@@ -136,14 +135,14 @@
     $('pad-key').innerHTML = accHtml(N.pcName(state.padKey, 'flats'));
     $('pad-grid').innerHTML = PAD.map((p, k) => {
       const numeral = isMinor(padType(k)) ? p[2].replace(/[IV]+/, (r) => r.toLowerCase()) : p[2];   // bVII -> bvii
-      const name = N.chordName(padChord(k), 'flats'), shown = name.replace(/m7b5$/, 'ø').replace(/M7$/, '△').replace(/dim/, '°');   // its width, for the font size
-      return `<button type="button" class="pad-chord${padInKey(k) ? '' : ' out'}${k === state.padSel ? ' sel' : ''}" data-pad="${k}">` +
+      const name = N.chordName(padChord(k), 'flats'), shown = name.replace(/m7b5$/, 'ø').replace(/M7$/, '△').replace(/dim7?/, '°');   // its width, for the font size
+      return `<button type="button" class="pad-chord${k === state.padSel ? ' sel' : ''}" data-pad="${k}">` +
         `<small>${accHtml(numeral)}</small><b${shown.length > 4 ? ' class="long"' : ''}>${chordHtml(name)}</b></button>`;
     }).join('');
     const sel = padType(state.padSel);
     $('pad-quality').innerHTML = QUALITIES.map((q) => {
       const cycle = CYCLES[q[0]], on = cycle.indexOf(sel) >= 0;
-      const label = !on || sel === q[0] ? q[1] : chordHtml(sel);   // the step it's at (7, △, 6, m7, m9, °7)
+      const label = !on || sel === q[0] ? q[1] : chordHtml(sel);   // the step it's at (7, △, 6, m7, m9, °)
       return `<button type="button" class="${on ? 'on' : ''}" data-type="${q[0]}" aria-pressed="${on}">${label}</button>`;
     }).join('');
     markPad();
@@ -186,9 +185,7 @@
     let type = q.getAttribute('data-type');
     const cycle = CYCLES[type], at = cycle ? cycle.indexOf(padType(k)) : -1;
     if (at >= 0) type = cycle[(at + 1) % cycle.length];   // tapped again: the next step (7, △, 6, M; m7, m9, m; °7, ø)
-    const types = Object.assign({}, keyTypes());
-    if (type === PAD[k][1]) delete types[k]; else types[k] = type;
-    if (Object.keys(types).length) state.padTypes[state.padKey] = types; else delete state.padTypes[state.padKey];
+    if (type === PAD[k][1]) delete state.padQualities[k]; else state.padQualities[k] = type;
     save(); renderPad();
     if (playing) detector.play(padChord(k));        // the chord playing takes its new quality at once
   });
@@ -506,11 +503,15 @@
     return map;
   };
   let channelMap = styleMapFor(null);
+  // MIXER's lights (ledTick, below): declared before the player, whose send notes the times.
+  let ledsOn = false, ledFrame = null;
+  const ledDue = Array.from({ length: 16 }, () => []), ledUntil = new Array(16).fill(0), LED_MS = 70;
   const player = new A.StylePlayer({
     clock: () => performance.now(),
     timer: { every: (fn, ms) => setInterval(fn, ms), cancel: (h) => clearInterval(h) },
     send: (data, time) => {
       if (!midi.output) return;
+      if ((data[0] & 0xF0) === 0x90 && data[2] > 0 && ledsOn) noteLed(data[0] & 0x0F, time);   // MIXER's lights
       if (midi.output !== synth && paced()) { outbox.push(midi.output, data, time); return; }
       if (midi.output === synth && synthPaced()) { synthBox.push(synth, data, time); return; }
       try { midi.output.send(data, time); } catch (e) { /* port gone */ }
@@ -773,14 +774,14 @@
   // The loaded style: name, summary, the section buttons, the parts with their channels.
   const SECTION_GROUPS = [
     { title: 'INTRO', kind: 'intro', letters: ['A', 'B', 'C'] },
-    { title: 'MAIN', kind: 'main', letters: ['A', 'B', 'C', 'D'] },
+    { title: 'MAIN VARIATION', kind: 'main', letters: ['A', 'B', 'C', 'D'] },
     { title: 'FILL', kind: 'fill' },
     { title: 'BREAK', kind: 'break' },
     { title: 'ENDING', kind: 'ending', letters: ['A', 'B', 'C'] },
   ];
   // The VEL ADJUST menu: -80..+80 in steps of 5, added to every note of the part.
-  const VEL_OPTIONS = Array.from({ length: 33 }, (_, k) => (k - 16) * 5).map((v) => `<option value="${v}">${v > 0 ? '+' + v : v}</option>`).join('');
-  const CHANNEL_OPTIONS = '<option value="0">OFF</option>' + Array.from({ length: 16 }, (_, k) => `<option value="${k + 1}">${k + 1}</option>`).join('');
+  const CHANNEL_OPTIONS = '<option value="0">OFF</option>' + Array.from({ length: 16 }, (_, k) => `<option value="${k + 1}">CH ${k + 1}</option>`).join('');
+  const VEL_MAX = 80, VEL_STEP = 5;                // VEL ADJUST: -80..+80 in steps of 5, as the menu had
   // What a part plays, by GM name: the style's voice for it, else the first program change it has anywhere (some
   // Roland parts set theirs later in a section). Drums show a kit name. With the program number, as on a GM synth.
   // As a GM synth gets it: Yamaha's Mega Voices (bank MSB 8) mapped to GM guitars and basses (ChannelMap.gmProgram).
@@ -866,24 +867,29 @@
     const labelled = (kind) => `<div class="sec-group sec-${kind}"><div class="sec-title">${group(kind).title}</div><div class="sec-btns">${buttonsOf(group(kind))}</div></div>`;
     $('style-sections').innerHTML =
       `<div class="sec-row">${labelled('intro')}${labelled('ending')}<div class="sec-spacer"></div>${buttonsOf(group('fill'))}${buttonsOf(group('break'))}</div>` +
-      `<div class="sec-group"><div class="sec-title">MAIN</div><div class="sec-mains">${buttonsOf(group('main'))}</div></div>`;
-    // A table: a header row, then one row per part, in the same grid columns.
-    $('style-parts').innerHTML = '<div class="part-row part-head"><span>PART</span><span>CHANNEL</span><span>PRG CHANGE</span>' +
-      '<span>MUTE</span><span>VEL ADJUST</span><span class="parts-sound-head">SOUND</span></div>' + s.parts.map((p) => {
-      const v = p.voice, m = channelMap.get(p.id);
-      const voice = soundName(p, s);
-      return `<div class="part-row" data-part="${esc(p.id)}"><span class="part-name">${esc(p.name)}</span>` +
-        `<select data-ch title="Output channel">${CHANNEL_OPTIONS}</select>` +
-        `<label class="check" title="Send bank and program changes on this channel (off for a drum plugin)"><input type="checkbox" data-prg${m.program ? ' checked' : ''}></label>` +
-        `<label class="check" title="Mute this part"><input type="checkbox" data-mute${m.mute ? ' checked' : ''}></label>` +
-        `<select data-vel title="Added to every note's velocity on this part">${VEL_OPTIONS}</select>` +
-        `<span class="part-sound">${soundCell(p)}</span></div>`;
-    }).join('') +
-      // DEFAULTS under the last part: drops this style's own PARTS setup.
-      '<div class="parts-foot"><button id="parts-defaults" class="btn" type="button" title="Drop this style\'s own PARTS setup and use the defaults" disabled>DEFAULTS</button></div>';
-    Array.from($('style-parts').querySelectorAll('.part-row[data-part]')).forEach((row) => {      // not the header row
-      row.querySelector('[data-ch]').value = String(channelMap.get(row.getAttribute('data-part')).channel);
-      row.querySelector('[data-vel]').value = String(channelMap.get(row.getAttribute('data-part')).velocity);
+      `<div class="sec-group"><div class="sec-title">MAIN VARIATION</div><div class="sec-mains">${buttonsOf(group('main'))}</div></div>`;
+    // MIXER: one vertical strip per part, as on a mixing desk: name, sound, channel and program changes, a fader for
+    // VEL ADJUST and MUTE at the foot. Wide screens fit all of them; on a phone the strips scroll sideways.
+    $('style-parts').innerHTML = '<div class="mix-strips">' + s.parts.map((p) => {
+      const m = channelMap.get(p.id);
+      return `<div class="mix-strip${m.mute ? ' muted' : ''}" data-part="${esc(p.id)}">` +
+        '<span class="mix-led" aria-hidden="true"></span>' +
+        `<span class="mix-name" title="${esc(p.name)}">${esc(p.name)}</span>` +
+        `<span class="part-sound mix-sound">${soundCell(p)}</span>` +
+        `<span class="mix-pair"><select data-ch title="Output channel">${CHANNEL_OPTIONS}</select>` +
+        `<label class="mix-toggle" title="Send bank and program changes on this channel (off for a drum plugin)"><input type="checkbox" data-prg class="sr-only"${m.program ? ' checked' : ''}><span>PRG</span></label></span>` +
+        `<div class="mix-fader" data-vel role="slider" tabindex="0" aria-label="Velocity adjust, ${esc(p.name)}" aria-valuemin="${-VEL_MAX}" aria-valuemax="${VEL_MAX}" title="Added to every note's velocity on this part">` +
+        '<span class="mix-scale" aria-hidden="true"><i>+80</i><i>0</i><i>−80</i></span>' +
+        '<span class="mix-track" aria-hidden="true"><span class="mix-zero"></span><span class="mix-fill"></span><span class="mix-knob"></span></span></div>' +
+        '<button class="mix-vel" type="button" data-vel-reset title="Tap: back to 0"></button>' +
+        `<label class="mix-toggle mix-mute" title="Mute this part"><input type="checkbox" data-mute class="sr-only"${m.mute ? ' checked' : ''}><span>MUTE</span></label></div>`;
+    }).join('') + '</div>' +
+      // DEFAULTS under the strips: drops this style's own MIXER setup.
+      '<div class="parts-foot"><button id="parts-defaults" class="btn" type="button" title="Drop this style\'s own MIXER setup and use the defaults" disabled>DEFAULTS</button></div>';
+    Array.from($('style-parts').querySelectorAll('.mix-strip')).forEach((strip) => {
+      const m = channelMap.get(strip.getAttribute('data-part'));
+      strip.querySelector('[data-ch]').value = String(m.channel);
+      showVel(strip, m.velocity);
     });
     renderSounds();
     renderPartsHead();
@@ -902,13 +908,17 @@
   function soundCell(p) {
     const ch = channelMap.channel(p.id), over = ch ? channelMap.sound(ch) : null, own = soundName(p, current.style) || 'none';
     if (!ch) return `<span class="part-voice">${esc(own)}</span>`;          // off or muted: nothing to override
-    return `<select data-sound class="${over != null ? 'override' : ''}" title="Channel ${ch}'s sound: the style's, or one for every part on channel ${ch}">` +
-      `<option value="">Style: ${esc(own)}</option>${channelMap.isDrumChannel(ch) ? KIT_OPTIONS : PROGRAM_OPTIONS}</select>`;
+    // The name shows on two lines; the menu lies over it, invisible (a menu can't wrap its text).
+    const drums = channelMap.isDrumChannel(ch);
+    const shown = over == null ? own : `${over + 1} ${drums ? A.GmNames.kit(over) : A.GmNames.program(over)}`;
+    return `<span class="mix-sound-name${over != null ? ' override' : ''}">${esc(shown)}</span>` +
+      `<select data-sound title="Channel ${ch}'s sound: the style's, or one for every part on channel ${ch}">` +
+      `<option value="">Style: ${esc(own)}</option>${drums ? KIT_OPTIONS : PROGRAM_OPTIONS}</select>`;
   }
   // The SOUND cells again (a channel or an override changed: other rows on that channel show it too).
   function renderSounds() {
     if (!current) return;
-    Array.from($('style-parts').querySelectorAll('.part-row[data-part]')).forEach((row) => {
+    Array.from($('style-parts').querySelectorAll('.mix-strip')).forEach((row) => {
       const p = current.style.parts.find((x) => x.id === row.getAttribute('data-part'));
       if (!p) return;
       const cell = row.querySelector('.part-sound');
@@ -929,6 +939,7 @@
   function renderPartsBar() {
     const open = !!state.partsOpen && !!current;
     $('style-parts').hidden = !open;
+    leds(open);
     $('parts-toggle').setAttribute('aria-expanded', String(open));
     if (!current) { $('parts-sum').textContent = 'Load a style to see its parts'; return; }
     const parts = current.style.parts;
@@ -1212,8 +1223,7 @@
       fact('BPM', library.bpm(e) === e.tempo ? `${e.tempo}` : `${library.bpm(e)} (original: ${e.tempo})`) +
       fact('FOLDER', e.folder || '(none)') + fact('FILE', `${e.fileName} · ${e.source === 'sty' ? 'Yamaha' : 'Roland'} ${e.format || ''}`.trim()) +
       fact('ADDED', e.added ? new Date(e.added).toLocaleDateString() : '');
-    renderInfoTags();
-    $('info-name').focus();
+    renderInfoTags();                              // the name isn't focused: no keyboard popping up on phones
   }
   const folderMates = (e) => Object.keys(library.entries).map((k) => library.entries[k]).filter((x) => (x.folder || '') === (e.folder || ''));
   function renderInfoTags() {
@@ -1413,12 +1423,11 @@
     renderPartsBar();
   });
   $('style-parts').addEventListener('change', (ev) => {
-    const row = ev.target.closest('.part-row');
+    const row = ev.target.closest('.mix-strip');
     if (!row) return;
     const pid = row.getAttribute('data-part');
     if (ev.target.matches('[data-prg]')) channelMap.set(pid, { program: ev.target.checked });
-    else if (ev.target.matches('[data-mute]')) channelMap.set(pid, { mute: ev.target.checked });
-    else if (ev.target.matches('[data-vel]')) channelMap.set(pid, { velocity: Number(ev.target.value) });
+    else if (ev.target.matches('[data-mute]')) { channelMap.set(pid, { mute: ev.target.checked }); row.classList.toggle('muted', ev.target.checked); }
     else if (ev.target.matches('[data-ch]')) channelMap.set(pid, { channel: Number(ev.target.value) });
     else if (ev.target.matches('[data-sound]')) {
       // An override for the part's channel (or none): heard at once while playing, saved with the style.
@@ -1432,6 +1441,95 @@
     renderSounds();
     renderPartsBar();
   });
+  // MIXER's lights: a strip's dot blinks when a note goes out on its channel, at the moment it sounds (the player
+  // sends notes ~100 ms ahead, with a time). The send only notes the time; one animation frame loop, running only
+  // while the MIXER is open, lights the dots. Parts sharing a channel blink together; a muted part has no channel.
+  function noteLed(c, time) {
+    const q = ledDue[c];
+    if (q.length < 64) q.push(time == null ? performance.now() : time);
+  }
+  function ledTick() {
+    ledFrame = null;
+    if (!ledsOn) return;
+    const now = performance.now(), lit = [];
+    for (let c = 0; c < 16; c++) {
+      const q = ledDue[c];
+      while (q.length && q[0] <= now) { ledUntil[c] = q.shift() + LED_MS; }
+      lit[c] = ledUntil[c] > now;
+    }
+    Array.from($('style-parts').querySelectorAll('.mix-strip')).forEach((strip) => {
+      const ch = channelMap.channel(strip.getAttribute('data-part'));
+      const on = !!ch && lit[ch - 1];
+      if (strip.classList.contains('blink') !== on) strip.classList.toggle('blink', on);
+    });
+    ledFrame = requestAnimationFrame(ledTick);
+  }
+  function leds(open) {
+    ledsOn = open;
+    if (!open) {
+      ledDue.forEach((q) => { q.length = 0; }); ledUntil.fill(0);
+      if (ledFrame != null) { cancelAnimationFrame(ledFrame); ledFrame = null; }
+      Array.from($('style-parts').querySelectorAll('.mix-strip.blink')).forEach((st) => st.classList.remove('blink'));
+    }
+    else if (ledFrame == null) ledFrame = requestAnimationFrame(ledTick);
+  }
+
+  // The VEL ADJUST fader: drag the knob itself (a touch on the track does nothing, so a stray touch or a scroll
+  // doesn't move it); it moves with the finger from where it was grabbed, no jump. Arrow keys: steps of 5; the value under it, tapped, sets it back to 0.
+  // Heard at once (the channel map), saved with the style when the drag ends.
+  function showVel(strip, v) {
+    const f = strip.querySelector('.mix-fader'), pos = (VEL_MAX - v) / (2 * VEL_MAX);   // 0 at the top, 1 at the foot
+    f.style.setProperty('--pos', String(pos));
+    f.setAttribute('aria-valuenow', String(v));
+    f.setAttribute('aria-valuetext', v > 0 ? '+' + v : String(v));
+    strip.querySelector('.mix-vel').textContent = v > 0 ? '+' + v : String(v);
+  }
+  function setVel(strip, v, keep) {
+    v = Math.max(-VEL_MAX, Math.min(VEL_MAX, Math.round(v / VEL_STEP) * VEL_STEP));
+    const pid = strip.getAttribute('data-part');
+    if (channelMap.get(pid).velocity !== v) { channelMap.set(pid, { velocity: v }); showVel(strip, v); }
+    if (keep) savePart(pid);
+  }
+  function velAt(fader, y) {
+    const t = fader.querySelector('.mix-track').getBoundingClientRect(), knob = fader.querySelector('.mix-knob').offsetHeight;
+    const pos = Math.max(0, Math.min(1, (y - t.top - knob / 2) / Math.max(1, t.height - knob)));   // y: the knob's middle
+    return VEL_MAX - pos * 2 * VEL_MAX;
+  }
+  let velDrag = null;
+  $('style-parts').addEventListener('pointerdown', (ev) => {
+    const knob = ev.target.closest('.mix-knob');
+    if (!knob) return;
+    const f = knob.closest('.mix-fader'), k = knob.getBoundingClientRect();
+    ev.preventDefault();
+    velDrag = { fader: f, strip: f.closest('.mix-strip'), id: ev.pointerId, grab: ev.clientY - (k.top + k.height / 2) };
+    try { f.setPointerCapture(ev.pointerId); } catch (e) { /* pointer gone */ }
+    f.classList.add('dragging');
+  });
+  $('style-parts').addEventListener('pointermove', (ev) => {
+    if (velDrag && ev.pointerId === velDrag.id) setVel(velDrag.strip, velAt(velDrag.fader, ev.clientY - velDrag.grab));
+  });
+  const velDone = (ev) => {
+    if (!velDrag || ev.pointerId !== velDrag.id) return;
+    velDrag.fader.classList.remove('dragging');
+    setVel(velDrag.strip, channelMap.get(velDrag.strip.getAttribute('data-part')).velocity, true);
+    velDrag = null;
+  };
+  $('style-parts').addEventListener('pointerup', velDone);
+  $('style-parts').addEventListener('pointercancel', velDone);
+  $('style-parts').addEventListener('keydown', (ev) => {
+    const f = ev.target.closest('.mix-fader');
+    if (!f) return;
+    const step = { ArrowUp: VEL_STEP, ArrowRight: VEL_STEP, ArrowDown: -VEL_STEP, ArrowLeft: -VEL_STEP }[ev.key];
+    if (!step) return;
+    ev.preventDefault();
+    const strip = f.closest('.mix-strip');
+    setVel(strip, channelMap.get(strip.getAttribute('data-part')).velocity + step, true);
+  });
+  $('style-parts').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-vel-reset]');
+    if (b) setVel(b.closest('.mix-strip'), 0, true);
+  });
+
   // Space bar: start / stop (not while typing in the search box).
   document.addEventListener('keydown', (ev) => {
     if (ev.code !== 'Space' || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
