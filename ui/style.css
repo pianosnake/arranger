@@ -616,7 +616,7 @@ label.btn { cursor: pointer; }
   .side-books svg .cover { fill: currentColor; }
   .side-books svg .pages { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .styles-open .side-books { color: var(--accent); border-color: var(--accent); }
-  /* Right after the sliders button beside the name, the same size. */
+  /* Left of the name (the star and the sliders button follow it), the size of the sliders button. */
   .side-books { display: flex; flex: none; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 8px; color: var(--text); cursor: pointer; }
   .side-books svg { width: 22px; height: 22px; }

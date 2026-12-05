@@ -338,7 +338,7 @@
       sfView.loading = false;
       const what = `${r.presets} sounds, ${sizeText(bytes)}.`;
       sfMsg(what);
-      if (keep) bankStore.put(file.name, file).catch(() => sfMsg(`${what} It couldn't be kept on this device: choose it again next time.`, true));
+      if (keep) bankStore.put(file.name, file).catch(() => sfMsg(`${what} Bank loaded, but not saved: choose it again next time.`, true));
     } catch (e) {
       sfView.loading = false;
       const why = e && e.message ? e.message : String(e);
