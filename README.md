@@ -26,7 +26,7 @@ A Web MIDI page that plays Yamaha `.sty` and Roland `.stl` / `.sth` accompanimen
 - **Roland:** `.stl` (the EM-2000 / EM-50 / G-800 era, `G8` and `EV` files) and `.sth`.
 - **Zip files** of styles, and the arranger's own backups. Files are recognised by their content, not their name.
 
-You can download some free Yamaha styles from [JJazzLab](https://www.jjazzlab.org/en/resources/), from [TodoRitmos]([todoritmos.com](https://todoritmos.com/categoria-producto/yamaha/page/3/?tipo=gratis) or from [ArrangerStyles](https://arrangerstyles.com/).
+Some resources for free Yamaha styles: [JJazzLab](https://www.jjazzlab.org/en/resources/), [TodoRitmos](https://todoritmos.com/categoria-producto/yamaha/page/3/?tipo=gratis) or [ArrangerStyles](https://arrangerstyles.com/).
 
 ## Sound
 
@@ -44,6 +44,7 @@ SOUND: SOUNDFONT › BANK › CHOOSE…** The bank is kept on the device and loa
   - [GeneralUser GS](https://schristiancollins.com/generaluser.php): about 30 MB, well balanced, a good first upgrade.
   - [Musical Artifacts](https://musical-artifacts.com/): many free banks; search for "sf2" or "general midi".
   - [Polyphone's SoundFont list](https://www.polyphone.io/en/soundfonts).
+  - MuseScore. If you have this installed, the sf2 is already on your computer.
 
 **Playing through the built-in synth is easiest.** It needs no other dependency, and the page times every note
 itself. With MIDI PORT the timing also depends on the browser's MIDI path and the synth on the other end, which
@@ -52,7 +53,7 @@ hardware module, or a soundfont / sampler app or plugin.
 
 ## Best setups
 
-1. **Desktop (best):** Chrome or Edge on a Mac or PC, the keyboard on USB, the built-in synth with a good bank, like MuseScore's.
+1. **Desktop (best):** Chrome or Edge on a Mac or PC, the keyboard on USB, the built-in synth with a good sound bank.
    For other sounds, MIDI PORT into a DAW or a software synth (on a Mac through the IAC Driver, on Windows through
    [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)).
 2. **Android:** Chrome, the keyboard on a USB-OTG adapter or Bluetooth MIDI, the built-in synth. Chrome's menu ›
