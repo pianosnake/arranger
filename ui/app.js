@@ -25,6 +25,9 @@
     kbPort: saved.kbPort || {},                  // { id, name } of the keyboard input, or { none: true }
     channel: saved.channel == null ? 0 : saved.channel,
     split: saved.split == null ? 55 : saved.split,
+    // KEYBOARD's CHANNEL and SPLIT for each input used, like the controls' assignments: [{ port: ref, channel, split }].
+    // Choosing a port (or finding it again at start) brings its own back; channel and split above are the ones in use.
+    kbDevices: Array.isArray(saved.kbDevices) ? saved.kbDevices : [],
     memory: saved.memory == null ? true : !!saved.memory,
     styleId: saved.styleId || null,              // the style last loaded from the library
     outPort: saved.outPort || {},                // { id, name } of the output, or { none: true }
@@ -76,7 +79,7 @@
     channel: state.channel, split: state.split,
     lower: detector,   // the keys from the split up aren't played: the player's own synth or app plays the right hand
     onSplit: (note) => {
-      state.split = note; save();
+      state.split = note; rememberKb(); save();
       $('kb-split').value = String(note);
       $('kb-learn').setAttribute('aria-pressed', 'false');
     },
@@ -233,12 +236,40 @@
   }
   const chosen = (ports, value) => (value === '' ? null : ports[Number(value)] || null);
 
+  // KEYBOARD per input: the channel and split last set while it was the keyboard (state.kbDevices).
+  const kbRef = () => {
+    if (!midi.input || !midi.access) return null;
+    return A.MidiPorts.ref(A.MidiPorts.list(midi.access.inputs), midi.input);
+  };
+  function rememberKb() {
+    const ref = kbRef();
+    if (!ref) return;
+    const i = state.kbDevices.findIndex((d) => A.Controls.sameDevice(d.port, ref));
+    const entry = { port: ref, channel: state.channel, split: state.split };
+    if (i >= 0) state.kbDevices[i] = entry; else state.kbDevices.push(entry);
+  }
+  // The input's own channel and split, if it has them; else it keeps the ones showing (and they become its own).
+  function recallKb() {
+    const ref = kbRef();
+    if (!ref) return;
+    const d = state.kbDevices.find((x) => A.Controls.sameDevice(x.port, ref));
+    if (!d) { rememberKb(); save(); return; }
+    if (d.channel === state.channel && d.split === state.split) return;
+    if (d.channel !== state.channel) detector.allOff();
+    state.channel = d.channel; state.split = d.split;
+    keyboard.channel = state.channel; keyboard.split = state.split;
+    $('kb-channel').value = String(state.channel);
+    $('kb-split').value = String(state.split);
+    save();
+  }
+
   function connect() {
     if (!midi.access) return;
     const ins = A.MidiPorts.list(midi.access.inputs);
     hub.setPorts(ins);
     const input = A.MidiPorts.pick(ins, state.kbPort);
     midi.input = input;
+    recallKb();
     hub.route('keyboard', input, (data) => keyboard.handle(data), 0);
     // Controls listen on every input and come first: a foot switch's messages never reach the keyboard.
     hub.routeAll('controls', (data, port) => controls.handle(data, port), 10);
@@ -656,11 +687,11 @@
   });
   $('kb-channel').addEventListener('change', (ev) => {
     state.channel = Number(ev.target.value); keyboard.channel = state.channel;
-    detector.allOff(); save();
+    detector.allOff(); rememberKb(); save();
   });
   $('kb-split').addEventListener('change', (ev) => {
     state.split = Number(ev.target.value); keyboard.split = state.split;
-    save();
+    rememberKb(); save();
   });
   $('kb-learn').addEventListener('click', () => {
     if (keyboard.learning) { keyboard.cancelLearn(); $('kb-learn').setAttribute('aria-pressed', 'false'); return; }

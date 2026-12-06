@@ -95,7 +95,9 @@
   // STH files (13 files checked): the same header block, table and events, 0x670 bytes further in (header at 0x682,
   // table at 0x6AA). Bytes 0-1 are 00 01. Table entries are u32 BE, FFFFFFFF = none, and count from the table's end
   // to just past a list's 0x8F record. Between lists there is other data of varying length, so a list is found by
-  // stepping back from its 0x8F, 6 bytes at a time, while the records are events.
+  // stepping back from its 0x8F, 6 bytes at a time, while the records are events. That data follows each list: a
+  // u32 BE of minus the list's length (with its 0x8F record), then settings. The header's u32 BE at 0x7E is the
+  // number of bytes after the table.
   const STH_SHIFT = 0x670;
   function isSth(b) { return b.length > 0xCAA && b[0] === 0 && b[1] === 1 && b[0x682] === 0x78 && ((b[0x686] << 8) | b[0x687]) === 120; }
   function layoutOf(b) {
@@ -112,6 +114,10 @@
         if (!(part === 0 || (part >= 0x10 && part <= 0x20)) || type === 0x8F) return false;
         return type < 0x80 ? b[j + 3] > 0 : !!EVENT_TYPES[type];
       };
+      // A velocity-0 note (silent, the reader skips it) inside a list: HORA_1's Main B guitar has one near its end,
+      // which used to stop the search there and leave the list empty. Counted only with a real part (0x10-0x20) and
+      // a real event before it, so it never starts a list (zero padding and other data stay out: checked on 520 files).
+      const isSilent = (j) => j >= tableEnd && b[j + 1] < 0x80 && b[j + 3] === 0 && b[j + 2] >= 0x10 && b[j + 2] <= 0x20;
       return { format: 'STH', head: STH_SHIFT, table: TABLE + STH_SHIFT, tableEnd,
         entry: (at) => {
           const v = ((b[at] << 24) >>> 0) + (b[at + 1] << 16) + (b[at + 2] << 8) + b[at + 3];
@@ -119,7 +125,13 @@
           const term = tableEnd + v - 6;
           if (term < tableEnd || term + 6 > b.length || b[term + 1] !== 0x8F) return null;
           let j = term - 6;
-          while (isEvent(j)) j -= 6;
+          for (;;) {
+            if (isEvent(j)) { j -= 6; continue; }
+            let k = j;
+            while (isSilent(k)) k -= 6;
+            if (k !== j && isEvent(k)) { j = k; continue; }
+            break;
+          }
           return j + 6;
         } };
     }
