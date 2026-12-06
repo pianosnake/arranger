@@ -17,6 +17,9 @@
 //                                  (on channel 10: that GM drum kit) instead of the style's, whatever the style sends
 //   setSound(ch, program | null)   sets or clears it; soundsJSON() -> { ch: program } to save
 //   isDrumChannel(ch)              channel 10: overrides there are drum kits
+//   setSolo(partId, on) / soloed(partId) / soloCount()   MIXER's S: while any part is soloed, only soloed parts play.
+//                                  Not saved (not in toJSON): a new map (another style) starts with none.
+//   audible(partId)                plays now: not muted, and soloed or no solo at all
 //   ChannelMap.gmProgram(msb, program, role)   the GM program for a Yamaha voice (see MEGA below)
 // The defaults suit a GM SoundFont with channel 1 left for the right hand: drums 10, bass 2, chords 3-4, pad 5,
 // phrases 6-8. The host routes the channels (e.g. 10 to a drum plugin, with program changes off for it).
@@ -53,6 +56,7 @@
       const s = saved || {};
       Object.keys(s).forEach((id) => { this.parts[id] = Object.assign({}, s[id]); });
       this.sounds = {};
+      this.solos = {};
       Object.keys(sounds || {}).forEach((ch) => this.setSound(Number(ch), sounds[ch]));
     }
     sound(ch) { return this.sounds[ch] != null ? this.sounds[ch] : null; }
@@ -80,6 +84,10 @@
       return this.parts[id];
     }
     channel(id) { const p = this.get(id); return p.mute ? 0 : p.channel; }
+    setSolo(id, on) { if (on) this.solos[id] = true; else delete this.solos[id]; }
+    soloed(id) { return !!this.solos[id]; }
+    soloCount() { return Object.keys(this.solos).length; }
+    audible(id) { return !!this.channel(id) && (!this.soloCount() || this.soloed(id)); }
     toJSON() { return JSON.parse(JSON.stringify(this.parts)); }
 
     voiceMessages(part) {

@@ -250,11 +250,20 @@
       for (const id of this.style.order) { const p = first(id); if (p != null) return p; }
       return null;
     }
+    // Whether a part plays now: SOLO PERCUSSION (drums only) and MIXER's solo (map.audible; a map without it: all).
+    audible(part) {
+      if (this.soloPercussion && part.role !== 'drums') return false;
+      return !this.map || !this.map.audible || this.map.audible(part.id);
+    }
     setSoloPercussion(on) {
       this.soloPercussion = !!on;
-      if (!this.soloPercussion || !this.playing) return;
+      this.silence();
+    }
+    // Notes of parts that no longer play end now (a solo, SOLO PERCUSSION). Parts coming back play from their next notes.
+    silence() {
+      if (!this.playing) return;
       const batch = [], now = this.clock();
-      this.sounding.slice().forEach((s) => { if (s.part && s.part.role !== 'drums') this.end(s, Math.max(now, s.on), batch); });
+      this.sounding.slice().forEach((s) => { if (s.part && !this.audible(s.part)) this.end(s, Math.max(now, s.on), batch); });
       this.flush(batch);
     }
     setVolume(factor) {
@@ -333,7 +342,7 @@
       Object.keys(sec.tracks).forEach((pid) => {
         const part = this.parts[pid];
         const ch = part ? this.map.channel(pid) : 0;
-        if (!ch || (this.soloPercussion && part.role !== 'drums')) return;
+        if (!ch || !this.audible(part)) return;
         const boost = this.map.get(pid).velocity, floor = this.floors[pid] || 0, ceil = this.ceilings[pid] || 128;
         sec.tracks[pid].patterns.forEach((pat) => {
           if (!this.playedFor(pat, this.chord) || !only(pat) || pat.rule.retrigger === 'stop') return;
@@ -388,7 +397,7 @@
         if (!plays || s.pattern.rule.retrigger === 'stop') return;
         if (s.on <= now && s.off - at < minMs) return;
         batch.push({ time: at, kind: 'on', data: [0x90 | (s.ch - 1), n, s.vel] });
-        this.sounding.push({ ch: s.ch, note: n, src: s.src, vel: s.vel, on: at, off: s.off, pattern: s.pattern });
+        this.sounding.push({ ch: s.ch, note: n, src: s.src, vel: s.vel, on: at, off: s.off, pattern: s.pattern, part: s.part });
       });
     }
 
@@ -492,8 +501,7 @@
       Object.keys(sec.tracks).forEach((pid) => {
         const part = this.parts[pid];
         const ch = part ? this.map.channel(pid) : 0;
-        if (!ch) return;
-        if (this.soloPercussion && part.role !== 'drums') return;
+        if (!ch || !this.audible(part)) return;
         const boost = this.map.get(pid).velocity;
         const floor = this.floors[pid] || 0, ceil = this.ceilings[pid] || 128;
         sec.tracks[pid].patterns.forEach((pat) => {

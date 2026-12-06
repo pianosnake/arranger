@@ -777,7 +777,7 @@ label.btn { cursor: pointer; }
 }
 
 /* MIXER: one vertical strip per part (app.js renderStyle): name, sound (a two-line name over an invisible menu),
-   CH and PRG, the VEL ADJUST fader (--pos: 0 at the top, +80, to 1 at the foot, -80) and MUTE. */
+   CH and PRG, VEL ADJUST (arrows around its value), S and M. */
 .mix-strips { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
 .mix-strip { flex: 1 1 0; min-width: 72px; max-width: 120px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 10px 6px; background: #1a1b1f; border: 1px solid #34363c; border-radius: 10px; }
@@ -800,41 +800,32 @@ label.btn { cursor: pointer; }
   border: 1px solid var(--border); background: var(--panel); color: #7d8190; font: 700 10px var(--ui-font); letter-spacing: .5px; }
 .mix-toggle input:checked + span { background: #3a2c14; border-color: var(--accent); color: var(--accent-soft); }
 .mix-toggle input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-.mix-fader { flex: 1 1 auto; min-height: 150px; width: 100%; display: flex; justify-content: center; gap: 8px; outline: none; }
-.mix-fader:focus-visible .mix-knob { box-shadow: 0 0 0 2px var(--accent); }
-.mix-scale { display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; }
-.mix-scale i { font: 9px var(--ui-font); font-style: normal; color: #7d8190; }
-.mix-track { position: relative; width: 36px; --k: 22px; }
-.mix-track::before { content: ''; position: absolute; left: 16px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: #34363c; }
-.mix-zero { position: absolute; left: 10px; top: calc(50% - 1px); width: 16px; height: 2px; background: #7d8190; }
-.mix-knob { position: absolute; left: 0; width: 36px; height: var(--k); box-sizing: border-box; border-radius: 5px;
-  top: calc((100% - var(--k)) * var(--pos, .5)); background: linear-gradient(#5a5e69, #3b3e46); border: 1px solid #6a6e79;
-  cursor: ns-resize; touch-action: none; }   /* only the knob drags (app.js) */
-.mix-knob::before { content: ''; position: absolute; left: -6px; right: -6px; top: -10px; bottom: -10px; }   /* a finger-sized grip around it */
-.mix-knob::after { content: ''; position: absolute; left: 5px; right: 5px; top: calc(50% - 1px); height: 2px; background: var(--text); }
-.mix-fader.dragging .mix-knob { border-color: var(--accent); }
-/* The amber bar from 0 to the knob's middle. */
-.mix-fill { position: absolute; left: 16px; width: 4px; border-radius: 2px; background: var(--accent);
-  top: calc(min(50%, (100% - var(--k)) * var(--pos, .5) + var(--k) / 2));
-  height: calc(max(50%, (100% - var(--k)) * var(--pos, .5) + var(--k) / 2) - min(50%, (100% - var(--k)) * var(--pos, .5) + var(--k) / 2)); }
-.mix-vel { min-height: 28px; padding: 0 6px; border: 0; background: none; color: var(--lcd-text); font: 700 13px var(--lcd-font); cursor: pointer; }
-.mix-mute { width: 100%; }
-.mix-mute span { height: 44px; border-radius: 8px; font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--text); }
+/* VEL ADJUST: an up arrow, the value (tap: 0), a down arrow. */
+.mix-velbox { width: 100%; margin-top: auto; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.mix-step { height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); cursor: pointer; line-height: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.mix-step svg { width: 16px; height: 16px; fill: currentColor; }
+.mix-step:active:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.mix-step:disabled { opacity: .35; cursor: default; }
+.mix-vel { min-height: 32px; padding: 0 6px; border: 0; background: var(--lcd); border-radius: 6px; color: var(--lcd-text); font: 700 13px var(--lcd-font); cursor: pointer; }
+/* S (solo) and M (mute), side by side at the strip's foot. */
+.mix-sm { width: 100%; display: flex; gap: 4px; }
+.mix-sm .mix-toggle { flex: 1 1 0; min-width: 0; }
+.mix-sm .mix-toggle span { height: 44px; border-radius: 8px; font-size: 15px; font-weight: 800; color: var(--text); }
 .mix-mute input:checked + span { background: #e0514a; border-color: #e0514a; color: #fff; }
+.mix-solo input:checked + span { background: #e3c14a; border-color: #e3c14a; color: #1a1b1f; }
 /* The activity light: top right of the strip, lit while a note goes out on its channel. */
 .mix-strip { position: relative; overflow: hidden; }   /* nothing inside a strip (the hidden menus and checkboxes) may widen
    the row: on an iPhone the strips scrolled on into empty space past the last one */
 .mix-led { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #34363c; }
 .mix-strip.blink .mix-led { background: #7fd17f; box-shadow: 0 0 6px 1px rgba(127, 209, 127, .8); }
-.mix-strip.muted .mix-name, .mix-strip.muted .mix-sound, .mix-strip.muted .mix-pair, .mix-strip.muted .mix-fader, .mix-strip.muted .mix-vel { opacity: .45; }
-/* MIXER on a phone: the strips keep their width and scroll sideways (about 4½ show); MUTE shortened to M. After
+.mix-strip.muted .mix-name, .mix-strip.muted .mix-sound, .mix-strip.muted .mix-pair, .mix-strip.muted .mix-velbox,
+.mix-strip.unsoloed .mix-name, .mix-strip.unsoloed .mix-sound, .mix-strip.unsoloed .mix-pair, .mix-strip.unsoloed .mix-velbox { opacity: .45; }
+/* MIXER on a phone: the strips keep their width and scroll sideways (about 4½ show). After
    the rules above, so these win. */
 @media (max-width: 640px) {
   #style-parts { padding: 6px 0 10px 12px; }
   .mix-strips { padding-right: 12px; }
   .mix-strip { flex: 0 0 76px; min-width: 0; padding: 8px 5px; }
-  .mix-scale { display: none; }
-  .mix-mute span { font-size: 0; letter-spacing: 0; }
-  .mix-mute span::after { content: 'M'; font-size: 16px; }
   .parts-foot { padding-right: 12px; }
 }

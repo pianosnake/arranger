@@ -62,9 +62,10 @@
   // ---------- chords and keyboard ----------
   const detector = new A.ChordDetector({
     memory: state.memory,
-    onChord: (c) => { renderChord(c); player.setChord(c); markPad(); },     // null (memory off, keys up): rhythm only
+    onChord: (c) => { renderChord(c); player.setChord(c); fromKeys(); markPad(); },     // null (memory off, keys up): rhythm only
     // SYNC START (once) or CHORD STARTS STYLE (always): a chord while stopped starts the style.
     onPress: () => {
+      if (fromKeys()) markPad();
       if (!current || player.playing || !(sync.armed || state.chordStart)) return;
       sync.armed = false;
       startStop();
@@ -126,6 +127,16 @@
   const padType = (k) => (k in state.padQualities ? state.padQualities[k] : PAD[k][1]);
   const isMinor = (type) => MINORS.indexOf(type) >= 0 || type === 'm7b5' || type === 'dim7';
   const padChord = (k) => ({ root: (state.padKey + PAD[k][0]) % 12, type: padType(k), bass: null });
+  // A chord played on the keyboard selects nothing on the pad: no pad lit, no outline, no quality lit, until a pad or
+  // a quality is tapped again (padShown: the outline and quality). The yellow pad is only for a chord a pad played
+  // (padLit), never for the keyboard's, even when its chord is on the pad. padTapping: the chord callbacks are
+  // running for a pad's tap.
+  let padShown = true, padLit = false, padTapping = false;
+  function fromKeys() {
+    if (padTapping || (!padShown && !padLit)) return false;
+    padShown = false; padLit = false;
+    return true;
+  }
   function renderPad() {
     const panel = document.querySelector('.chord-panel'), was = panel.classList.contains('pad-open');
     panel.classList.toggle('pad-open', state.padOpen);
@@ -136,23 +147,33 @@
     $('pad-grid').innerHTML = PAD.map((p, k) => {
       const numeral = isMinor(padType(k)) ? p[2].replace(/[IV]+/, (r) => r.toLowerCase()) : p[2];   // bVII -> bvii
       const name = N.chordName(padChord(k), 'flats'), shown = name.replace(/m7b5$/, 'ø').replace(/M7$/, '△').replace(/dim7?/, '°');   // its width, for the font size
-      return `<button type="button" class="pad-chord${k === state.padSel ? ' sel' : ''}" data-pad="${k}">` +
+      return `<button type="button" class="pad-chord" data-pad="${k}">` +
         `<small>${accHtml(numeral)}</small><b${shown.length > 4 ? ' class="long"' : ''}>${chordHtml(name)}</b></button>`;
     }).join('');
     const sel = padType(state.padSel);
     $('pad-quality').innerHTML = QUALITIES.map((q) => {
       const cycle = CYCLES[q[0]], on = cycle.indexOf(sel) >= 0;
       const label = !on || sel === q[0] ? q[1] : chordHtml(sel);   // the step it's at (7, △, 6, m7, m9, °)
-      return `<button type="button" class="${on ? 'on' : ''}" data-type="${q[0]}" aria-pressed="${on}">${label}</button>`;
+      return `<button type="button" data-on="${on}" data-type="${q[0]}" data-step="${esc(label)}" data-plain="${q[1]}">${label}</button>`;
     }).join('');
     markPad();
   }
-  // The pad of the chord playing (from a pad or the keyboard) lit; only classes change (called on every chord).
+  // After a pad's tap: that pad lit (the chord playing), outlined (the one the quality bar shows) and its quality lit.
+  // After a chord from the keyboard: none of them. Only classes change (called on every chord).
   function markPad() {
     if (!state.padOpen) return;
     const now = detector.chord;
     Array.prototype.forEach.call($('pad-grid').children, (b) => {
-      b.classList.toggle('on', !!now && N.sameChord(padChord(Number(b.getAttribute('data-pad'))), now));
+      const k = Number(b.getAttribute('data-pad'));
+      b.classList.toggle('on', padLit && !!now && N.sameChord(padChord(k), now));
+      b.classList.toggle('sel', padShown && k === state.padSel);
+    });
+    Array.prototype.forEach.call($('pad-quality').children, (b) => {
+      const on = padShown && b.getAttribute('data-on') === 'true';
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      const label = b.getAttribute(padShown ? 'data-step' : 'data-plain');   // nothing selected: M, m, ø, no step
+      if (b.innerHTML !== label) b.innerHTML = label;
     });
   }
   $('chords-tab').addEventListener('click', () => { state.padOpen = !state.padOpen; save(); renderPad(); });
@@ -175,8 +196,11 @@
     if (!b) return;
     if (padHeld) { padHeld = false; return; }       // the hold changed the key: not a tap
     const k = Number(b.getAttribute('data-pad'));
+    padShown = true; padLit = true;
     if (k !== state.padSel) { state.padSel = k; save(); renderPad(); }
-    detector.play(padChord(k));
+    padTapping = true;
+    try { detector.play(padChord(k)); } finally { padTapping = false; }
+    markPad();
   });
   $('pad-quality').addEventListener('click', (ev) => {
     const q = ev.target.closest('[data-type]');
@@ -186,8 +210,13 @@
     const cycle = CYCLES[type], at = cycle ? cycle.indexOf(padType(k)) : -1;
     if (at >= 0) type = cycle[(at + 1) % cycle.length];   // tapped again: the next step (7, △, 6, M; m7, m9, m; °7, ø)
     if (type === PAD[k][1]) delete state.padQualities[k]; else state.padQualities[k] = type;
+    padShown = true;
     save(); renderPad();
-    if (playing) detector.play(padChord(k));        // the chord playing takes its new quality at once
+    if (playing && padLit) {                        // the pad's chord playing takes its new quality at once
+      padTapping = true;
+      try { detector.play(padChord(k)); } finally { padTapping = false; }
+      markPad();
+    }
   });
 
   // ---------- MIDI ----------
@@ -868,8 +897,8 @@
     $('style-sections').innerHTML =
       `<div class="sec-row">${labelled('intro')}${labelled('ending')}<div class="sec-spacer"></div>${buttonsOf(group('fill'))}${buttonsOf(group('break'))}</div>` +
       `<div class="sec-group"><div class="sec-title">MAIN VARIATION</div><div class="sec-mains">${buttonsOf(group('main'))}</div></div>`;
-    // MIXER: one vertical strip per part, as on a mixing desk: name, sound, channel and program changes, a fader for
-    // VEL ADJUST and MUTE at the foot. Wide screens fit all of them; on a phone the strips scroll sideways.
+    // MIXER: one vertical strip per part, as on a mixing desk: name, sound, channel and program changes, VEL ADJUST
+    // (its value between an up and a down arrow) and S (solo) and M (mute) at the foot. Wide screens fit all of them; on a phone the strips scroll sideways.
     $('style-parts').innerHTML = '<div class="mix-strips">' + s.parts.map((p) => {
       const m = channelMap.get(p.id);
       return `<div class="mix-strip${m.mute ? ' muted' : ''}" data-part="${esc(p.id)}">` +
@@ -878,11 +907,13 @@
         `<span class="part-sound mix-sound">${soundCell(p)}</span>` +
         `<span class="mix-pair"><select data-ch title="Output channel">${CHANNEL_OPTIONS}</select>` +
         `<label class="mix-toggle" title="Send bank and program changes on this channel (off for a drum plugin)"><input type="checkbox" data-prg class="sr-only"${m.program ? ' checked' : ''}><span>PRG</span></label></span>` +
-        `<div class="mix-fader" data-vel role="slider" tabindex="0" aria-label="Velocity adjust, ${esc(p.name)}" aria-valuemin="${-VEL_MAX}" aria-valuemax="${VEL_MAX}" title="Added to every note's velocity on this part">` +
-        '<span class="mix-scale" aria-hidden="true"><i>+80</i><i>0</i><i>−80</i></span>' +
-        '<span class="mix-track" aria-hidden="true"><span class="mix-zero"></span><span class="mix-fill"></span><span class="mix-knob"></span></span></div>' +
+        `<div class="mix-velbox" title="VEL ADJUST: added to every note's velocity on this part">` +
+        `<button class="mix-step" type="button" data-vel-step="${VEL_STEP}" aria-label="Velocity up, ${esc(p.name)}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.2 7.2 5 1.8 8.8 7.2z"/></svg></button>` +
         '<button class="mix-vel" type="button" data-vel-reset title="Tap: back to 0"></button>' +
-        `<label class="mix-toggle mix-mute" title="Mute this part"><input type="checkbox" data-mute class="sr-only"${m.mute ? ' checked' : ''}><span>MUTE</span></label></div>`;
+        `<button class="mix-step" type="button" data-vel-step="${-VEL_STEP}" aria-label="Velocity down, ${esc(p.name)}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.2 2.8 5 8.2 8.8 2.8z"/></svg></button></div>` +
+        '<span class="mix-sm">' +
+        `<label class="mix-toggle mix-solo" title="Solo: only the soloed parts play (not saved)"><input type="checkbox" data-solo class="sr-only"${channelMap.soloed(p.id) ? ' checked' : ''}><span>S</span></label>` +
+        `<label class="mix-toggle mix-mute" title="Mute this part"><input type="checkbox" data-mute class="sr-only"${m.mute ? ' checked' : ''}><span>M</span></label></span></div>`;
     }).join('') + '</div>' +
       // DEFAULTS under the strips: drops this style's own MIXER setup.
       '<div class="parts-foot"><button id="parts-defaults" class="btn" type="button" title="Drop this style\'s own MIXER setup and use the defaults" disabled>DEFAULTS</button></div>';
@@ -891,6 +922,7 @@
       strip.querySelector('[data-ch]').value = String(m.channel);
       showVel(strip, m.velocity);
     });
+    showSolos();
     renderSounds();
     renderPartsHead();
     renderPartsBar();
@@ -948,6 +980,7 @@
     $('parts-sum').textContent = `${parts.length} part${parts.length === 1 ? '' : 's'}` +
       (chans.length ? ` on channels ${Math.min.apply(null, chans)}–${Math.max.apply(null, chans)}` : '') +
       ` · ${muted ? muted + ' muted' : 'none muted'}` +
+      (channelMap.soloCount() ? ` · ${channelMap.soloCount()} soloed` : '') +
       (Object.keys(channelMap.soundsJSON()).length ? ` · ${Object.keys(channelMap.soundsJSON()).length} sound${Object.keys(channelMap.soundsJSON()).length === 1 ? '' : 's'} changed` : '') +
       (open ? '' : ' · tap to open');
   }
@@ -1427,7 +1460,14 @@
     if (!row) return;
     const pid = row.getAttribute('data-part');
     if (ev.target.matches('[data-prg]')) channelMap.set(pid, { program: ev.target.checked });
-    else if (ev.target.matches('[data-mute]')) { channelMap.set(pid, { mute: ev.target.checked }); row.classList.toggle('muted', ev.target.checked); }
+    else if (ev.target.matches('[data-mute]')) { channelMap.set(pid, { mute: ev.target.checked }); row.classList.toggle('muted', ev.target.checked); player.silence(); }
+    else if (ev.target.matches('[data-solo]')) {
+      // Solo isn't saved with the style: heard at once, gone with the next style.
+      channelMap.setSolo(pid, ev.target.checked);
+      if (player.map === channelMap) player.silence();
+      showSolos(); renderPartsBar();
+      return;
+    }
     else if (ev.target.matches('[data-ch]')) channelMap.set(pid, { channel: Number(ev.target.value) });
     else if (ev.target.matches('[data-sound]')) {
       // An override for the part's channel (or none): heard at once while playing, saved with the style.
@@ -1441,6 +1481,13 @@
     renderSounds();
     renderPartsBar();
   });
+  // While any part is soloed, the strips of the others are dimmed (they don't play).
+  function showSolos() {
+    const any = channelMap.soloCount() > 0;
+    Array.from($('style-parts').querySelectorAll('.mix-strip')).forEach((strip) => {
+      strip.classList.toggle('unsoloed', any && !channelMap.soloed(strip.getAttribute('data-part')));
+    });
+  }
   // MIXER's lights: a strip's dot blinks when a note goes out on its channel, at the moment it sounds (the player
   // sends notes ~100 ms ahead, with a time). The send only notes the time; one animation frame loop, running only
   // while the MIXER is open, lights the dots. Parts sharing a channel blink together; a muted part has no channel.
@@ -1474,15 +1521,12 @@
     else if (ledFrame == null) ledFrame = requestAnimationFrame(ledTick);
   }
 
-  // The VEL ADJUST fader: drag the knob itself (a touch on the track does nothing, so a stray touch or a scroll
-  // doesn't move it); it moves with the finger from where it was grabbed, no jump. Arrow keys: steps of 5; the value under it, tapped, sets it back to 0.
-  // Heard at once (the channel map), saved with the style when the drag ends.
+  // VEL ADJUST: the value between an up and a down arrow, steps of 5 (-80..+80). An arrow held down repeats; the value,
+  // tapped, sets it back to 0. Heard at once (the channel map), saved with the style when the arrow is let go.
   function showVel(strip, v) {
-    const f = strip.querySelector('.mix-fader'), pos = (VEL_MAX - v) / (2 * VEL_MAX);   // 0 at the top, 1 at the foot
-    f.style.setProperty('--pos', String(pos));
-    f.setAttribute('aria-valuenow', String(v));
-    f.setAttribute('aria-valuetext', v > 0 ? '+' + v : String(v));
     strip.querySelector('.mix-vel').textContent = v > 0 ? '+' + v : String(v);
+    const [up, down] = strip.querySelectorAll('[data-vel-step]');
+    up.disabled = v >= VEL_MAX; down.disabled = v <= -VEL_MAX;
   }
   function setVel(strip, v, keep) {
     v = Math.max(-VEL_MAX, Math.min(VEL_MAX, Math.round(v / VEL_STEP) * VEL_STEP));
@@ -1490,44 +1534,43 @@
     if (channelMap.get(pid).velocity !== v) { channelMap.set(pid, { velocity: v }); showVel(strip, v); }
     if (keep) savePart(pid);
   }
-  function velAt(fader, y) {
-    const t = fader.querySelector('.mix-track').getBoundingClientRect(), knob = fader.querySelector('.mix-knob').offsetHeight;
-    const pos = Math.max(0, Math.min(1, (y - t.top - knob / 2) / Math.max(1, t.height - knob)));   // y: the knob's middle
-    return VEL_MAX - pos * 2 * VEL_MAX;
-  }
-  let velDrag = null;
-  $('style-parts').addEventListener('pointerdown', (ev) => {
-    const knob = ev.target.closest('.mix-knob');
-    if (!knob) return;
-    const f = knob.closest('.mix-fader'), k = knob.getBoundingClientRect();
-    ev.preventDefault();
-    velDrag = { fader: f, strip: f.closest('.mix-strip'), id: ev.pointerId, grab: ev.clientY - (k.top + k.height / 2) };
-    try { f.setPointerCapture(ev.pointerId); } catch (e) { /* pointer gone */ }
-    f.classList.add('dragging');
-  });
-  $('style-parts').addEventListener('pointermove', (ev) => {
-    if (velDrag && ev.pointerId === velDrag.id) setVel(velDrag.strip, velAt(velDrag.fader, ev.clientY - velDrag.grab));
-  });
-  const velDone = (ev) => {
-    if (!velDrag || ev.pointerId !== velDrag.id) return;
-    velDrag.fader.classList.remove('dragging');
-    setVel(velDrag.strip, channelMap.get(velDrag.strip.getAttribute('data-part')).velocity, true);
-    velDrag = null;
+  const stepVel = (b, keep) => {
+    const strip = b.closest('.mix-strip');
+    setVel(strip, channelMap.get(strip.getAttribute('data-part')).velocity + Number(b.getAttribute('data-vel-step')), keep);
   };
-  $('style-parts').addEventListener('pointerup', velDone);
-  $('style-parts').addEventListener('pointercancel', velDone);
-  $('style-parts').addEventListener('keydown', (ev) => {
-    const f = ev.target.closest('.mix-fader');
-    if (!f) return;
-    const step = { ArrowUp: VEL_STEP, ArrowRight: VEL_STEP, ArrowDown: -VEL_STEP, ArrowLeft: -VEL_STEP }[ev.key];
-    if (!step) return;
-    ev.preventDefault();
-    const strip = f.closest('.mix-strip');
-    setVel(strip, channelMap.get(strip.getAttribute('data-part')).velocity + step, true);
+  // A tap steps once (on click, so a swipe that starts on an arrow, scrolling the strips, changes nothing). Held
+  // still for 450 ms it repeats; the click after a hold is ignored.
+  let velHold = null;                              // { button, id, timer, held }: an arrow pressed
+  const velRelease = (ev) => {
+    if (!velHold || (ev && ev.pointerId !== velHold.id)) return;
+    clearTimeout(velHold.timer);
+    if (velHold.held) {
+      const strip = velHold.button.closest('.mix-strip');
+      if (strip) setVel(strip, channelMap.get(strip.getAttribute('data-part')).velocity, true);
+      const b = velHold.button;
+      velHold = { button: b, ignoreClick: true };
+      setTimeout(() => { if (velHold && velHold.ignoreClick) velHold = null; }, 400);
+    } else velHold = null;
+  };
+  $('style-parts').addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('[data-vel-step]');
+    if (!b || b.disabled) return;
+    if (velHold) clearTimeout(velHold.timer);
+    const hold = velHold = { button: b, id: ev.pointerId, held: false };
+    const repeat = (ms) => { hold.timer = setTimeout(() => { if (velHold !== hold || b.disabled) return; hold.held = true; stepVel(b); repeat(90); }, ms); };
+    repeat(450);
   });
+  $('style-parts').addEventListener('pointerup', velRelease);
+  $('style-parts').addEventListener('pointercancel', velRelease);
   $('style-parts').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-vel-reset]');
-    if (b) setVel(b.closest('.mix-strip'), 0, true);
+    const b = ev.target.closest('[data-vel-step]');
+    if (b) {
+      if (velHold && velHold.ignoreClick && velHold.button === b) { velHold = null; return; }
+      if (!b.disabled) stepVel(b, true);
+      return;
+    }
+    const r = ev.target.closest('[data-vel-reset]');
+    if (r) setVel(r.closest('.mix-strip'), 0, true);
   });
 
   // Space bar: start / stop (not while typing in the search box).
