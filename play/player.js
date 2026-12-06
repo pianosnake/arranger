@@ -52,6 +52,8 @@
 
   const START_DELAY = 30;            // ms between pressing START and the first beat (the voices go out first)
   const TAKE_BACK = 1;               // ms: a note-off at least this long after its note-on (see end)
+  const BACKSTOP = 30;               // ms: a second note-off this long after a note ended early (see end)
+  const RECENT = 60;                 // ms: a note ended this soon after its start gets that second note-off
   const ORDER = { off: 0, ctl: 1, on: 2 };
 
   // Data bytes are 0-127: some broken style files have controller values above that (expression up to 229, reverb
@@ -73,6 +75,7 @@
       this.style = null; this.flow = null; this.meter = null; this.map = null;
       this.tempo = 120; this.chord = null;
       this.pendingChord = null;      // { chord, time }: pressed early, takes effect on the beat at time
+      this.ends = 0;                 // end()'s note-offs, numbered (keepGoing)
       this.volume = 1;
       this.floors = {}; this.ceilings = {};
       this.soloPercussion = false;
@@ -381,7 +384,9 @@
         const plays = T.plays(s.pattern.when, this.chord);
         const n = T.note(s.src, s.pattern.rule, this.chord);
         if (plays && n === s.note) return;
-        batch.push({ time: s.on + TAKE_BACK, kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0] });
+        const id = ++this.ends;
+        batch.push({ time: s.on + TAKE_BACK, kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0], ends: id, from: s.on });
+        this.backstop(s.ch, s.note, s.on + TAKE_BACK, batch, id);
         if (!plays || s.pattern.rule.retrigger === 'stop') { s.gone = true; return; }
         batch.push({ time: s.on, kind: 'on', data: [0x90 | (s.ch - 1), n, s.vel] }, { time: s.off, kind: 'off', data: [0x80 | (s.ch - 1), n, 0] });
         s.note = n;
@@ -427,10 +432,41 @@
     // note taken back before it starts: a chord change, STOP), the two came out of some MIDI paths in either order;
     // the off first, the note then played to its written end (the tuba of PSR-9000 Polka on Android to the
     // FluidSynth app, chromatic chord changes, 2026-11-27).
+    // 1 ms apart wasn't always enough either. MIDIWeb (iPhone) to AUM delivers a message timed ahead a few ms after
+    // its time, and one timed now at once: an off sent for a note just starting (taken back, or ended at a chord
+    // change right after its start) came out before that note's on, sent ~100 ms before; the note then rang until
+    // STOP (Terkisher118's bass, chords pressed just before the beat, 2026-12-06). So:
+    //   - a note ended within RECENT of its start gets a second off BACKSTOP after: in order it ends nothing; out of
+    //     order, the stray note lasts ~30 ms instead of for good. Not when another note of that pitch on the
+    //     channel sounds then (it would cut that one).
+    //   - a note ended where a note of the same pitch starts at that moment (the new chord shares the pitch) isn't
+    //     ended at all: flush() drops that off and that on, so the note goes on and the new note's off ends it. No
+    //     off is left to overtake anything.
     end(s, at, batch) {
       const k = this.sounding.indexOf(s);
       if (k >= 0) this.sounding.splice(k, 1);
-      batch.push({ time: Math.max(at, s.on + TAKE_BACK), kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0] });
+      const off = Math.max(at, s.on + TAKE_BACK), id = ++this.ends;
+      batch.push({ time: off, kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0], ends: id, from: Math.max(at, s.on) });
+      if (off - s.on < RECENT) this.backstop(s.ch, s.note, off, batch, id);
+    }
+    backstop(ch, note, off, batch, id) {
+      const t = off + BACKSTOP - TAKE_BACK;
+      if (this.sounding.some((x) => x.ch === ch && x.note === note && x.on <= t && x.off > off)) return;
+      batch.push({ time: t, kind: 'off', data: [0x80 | (ch - 1), note, 0], backstop: id });
+    }
+    // end()'s pairs: an off and an on of the same note at the moment the off's note stopped (from). Both go, with
+    // that off's backstop.
+    keepGoing(batch) {
+      const drop = new Set();
+      batch.forEach((m) => {
+        if (m.ends == null || drop.has(m)) return;
+        const on = batch.find((x) => x.kind === 'on' && !drop.has(x) && x.data[0] === (0x90 | (m.data[0] & 0x0F)) &&
+          x.data[1] === m.data[1] && Math.abs(x.time - m.from) < 0.01);
+        if (!on) return;
+        drop.add(m); drop.add(on);
+        batch.forEach((b) => { if (b.backstop === m.ends) drop.add(b); });
+      });
+      return drop.size ? batch.filter((m) => !drop.has(m)) : batch;
     }
     releaseAll(at, batch) {
       this.sounding.slice().forEach((s) => this.end(s, Math.max(at, s.on), batch));
@@ -546,6 +582,7 @@
     }
 
     flush(batch) {
+      batch = this.keepGoing(batch);
       batch.forEach((m, k) => { m.k = k; });
       batch.sort((a, b) => a.time - b.time || ORDER[a.kind] - ORDER[b.kind] || a.k - b.k);
       batch.forEach((m) => {
