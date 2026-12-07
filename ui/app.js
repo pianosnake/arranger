@@ -1409,7 +1409,8 @@
     player.press(b.getAttribute('data-kind'), b.getAttribute('data-letter') || (player.flow && player.flow.main));
     renderTransport();
   });
-  // Tempo: − / + by 1 (hold shift for 5); a tap on the number goes back to the style's own tempo. Saved per style.
+  // Tempo: − / + by 1 (hold shift for 5); holding the number (0.8 s) goes back to the style's own tempo. Saved per style.
+  // Not a plain tap: the number sits next to −, and a missed tap on − jumped the tempo (90 -> 120, 2026-12-06).
   let tempoSave = 0;
   function changeTempo(bpm) {
     if (!current) return;
@@ -1425,8 +1426,15 @@
   }
   $('tempo-down').addEventListener('click', (ev) => changeTempo(player.tempo - (ev.shiftKey ? 5 : 1)));
   $('tempo-up').addEventListener('click', (ev) => changeTempo(player.tempo + (ev.shiftKey ? 5 : 1)));
-  $('tempo').addEventListener('click', () => { if (current) changeTempo(current.style.tempo); });
-  // Style volume: − / + by 10%, 0-150%; a tap on the value goes back to 100%. Saved per style.
+  // Calls fn once el has been held 0.8 s (used for the tempo and volume values, which sit next to their − buttons).
+  function onHold(el, fn) {
+    let timer = 0;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    el.addEventListener('pointerdown', () => { cancel(); timer = setTimeout(() => { timer = 0; fn(); }, 800); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => el.addEventListener(t, cancel));
+  }
+  onHold($('tempo'), () => { if (current) changeTempo(current.style.tempo); });
+  // Style volume: − / + by 10%, 0-150%; holding the value (0.8 s) goes back to 100%, as for the tempo. Saved per style.
   // The INTRO and ENDING last selected are kept with the style (settings.intro / .ending: a section id, '' for none),
   // and selected again when it's loaded (SectionFlow.select). Checked whenever the buttons are drawn; saved on a change.
   // Only once the player has the style: while one plays, a newly picked style waits for the bar line.
@@ -1455,7 +1463,7 @@
   }
   $('vol-down').addEventListener('click', () => changeVolume(player.volume - 0.1));
   $('vol-up').addEventListener('click', () => changeVolume(player.volume + 0.1));
-  $('vol').addEventListener('click', () => changeVolume(1));
+  onHold($('vol'), () => changeVolume(1));
   // PARTS changes belong to the loaded style (saved by its music hash, shared by its copies). DEFAULTS drops them.
   function settingsOfCurrent() { return Object.assign({}, current && library.entries[current.entry.id] ? library.entries[current.entry.id].settings : {}); }
   async function savePart(pid) {
