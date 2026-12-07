@@ -53,7 +53,8 @@
   const START_DELAY = 30;            // ms between pressing START and the first beat (the voices go out first)
   const TAKE_BACK = 1;               // ms: a note-off at least this long after its note-on (see end)
   const BACKSTOP = 30;               // ms: a second note-off this long after a note ended early (see end)
-  const RECENT = 60;                 // ms: a note ended this soon after its start gets that second note-off
+  const BACKSTOP_AHEAD = 100;        // ms: a second note-off is sent this long before its time (sendBackstops)
+const RECENT = 60;                 // ms: a note ended this soon after its start gets that second note-off
   const ORDER = { off: 0, ctl: 1, on: 2 };
 
   // Data bytes are 0-127: some broken style files have controller values above that (expression up to 229, reverb
@@ -76,6 +77,7 @@
       this.tempo = 120; this.chord = null;
       this.pendingChord = null;      // { chord, time }: pressed early, takes effect on the beat at time
       this.ends = 0;                 // end()'s note-offs, numbered (keepGoing)
+      this.backstops = [];           // second note-offs not sent yet: { ch, note, off, time, id } (see backstop)
       this.volume = 1;
       this.floors = {}; this.ceilings = {};
       this.soloPercussion = false;
@@ -449,10 +451,25 @@
       batch.push({ time: off, kind: 'off', data: [0x80 | (s.ch - 1), s.note, 0], ends: id, from: Math.max(at, s.on) });
       if (off - s.on < RECENT) this.backstop(s.ch, s.note, off, batch, id);
     }
+    // A second off is kept here until shortly before its time (sendBackstops), not sent with its note's off: a
+    // later chord change can still start that pitch again inside its 30 ms (another note of the pattern turned into
+    // it), and an off sent ahead would cut that new note after 30 ms. Seen in the background (2026-12-06, a
+    // simulation of Terkisher118 at 1.5 s ahead: bass notes cut short).
     backstop(ch, note, off, batch, id) {
-      const t = off + BACKSTOP - TAKE_BACK;
-      if (this.sounding.some((x) => x.ch === ch && x.note === note && x.on <= t && x.off > off)) return;
-      batch.push({ time: t, kind: 'off', data: [0x80 | (ch - 1), note, 0], backstop: id });
+      this.backstops.push({ ch, note, off, time: off + BACKSTOP - TAKE_BACK, id });
+    }
+    // The second offs due within 100 ms go out, unless a note of that pitch on the channel sounds then. One already
+    // past is dropped: that happens in the background, where the timer runs about once a second and the page sends
+    // the notes itself, in order (Outbox, or the built-in synth's sequencer), so nothing can overtake anything there.
+    sendBackstops(batch, all) {
+      if (!this.backstops.length) return;
+      const now = this.clock(), until = all ? Infinity : now + BACKSTOP_AHEAD;
+      const sounds = (b) => this.sounding.concat(this.ahead).some((x) => x.ch === b.ch && x.note === b.note && x.on <= b.time && x.off > b.off);
+      this.backstops = this.backstops.filter((b) => {
+        if (b.time > until) return true;
+        if (all || (b.time >= now && !sounds(b))) batch.push({ time: b.time, kind: 'off', data: [0x80 | (b.ch - 1), b.note, 0], backstop: b.id });
+        return false;
+      });
     }
     // end()'s pairs: an off and an on of the same note at the moment the off's note stopped (from). Both go, with
     // that off's backstop.
@@ -464,7 +481,7 @@
           x.data[1] === m.data[1] && Math.abs(x.time - m.from) < 0.01);
         if (!on) return;
         drop.add(m); drop.add(on);
-        batch.forEach((b) => { if (b.backstop === m.ends) drop.add(b); });
+        this.backstops = this.backstops.filter((b) => b.id !== m.ends);
       });
       return drop.size ? batch.filter((m) => !drop.has(m)) : batch;
     }
@@ -496,6 +513,10 @@
             continue;
           }
         }
+        // Already scheduled further than the horizon (the lookahead just went from 1.5 s down to 100 ms: the page came
+        // back from the background): nothing to do. Setting done back to the horizon sent the next ~1.4 s again, every
+        // note doubled for a second or two, "louder" on coming back (2026-12-06).
+        if (until <= this.done) break;
         if (until < boundary) { this.emit(sec, this.done, until, batch); this.done = until; break; }
         this.emit(sec, this.done, boundary, batch);
         this.done = boundary;
@@ -583,6 +604,7 @@
 
     flush(batch) {
       batch = this.keepGoing(batch);
+      this.sendBackstops(batch, !this.playing);   // stopped: the rest go now (nothing sounds any more)
       batch.forEach((m, k) => { m.k = k; });
       batch.sort((a, b) => a.time - b.time || ORDER[a.kind] - ORDER[b.kind] || a.k - b.k);
       batch.forEach((m) => {

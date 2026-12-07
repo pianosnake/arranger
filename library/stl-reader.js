@@ -95,8 +95,9 @@
   // STH files (13 files checked): the same header block, table and events, 0x670 bytes further in (header at 0x682,
   // table at 0x6AA). Bytes 0-1 are 00 01. Table entries are u32 BE, FFFFFFFF = none, and count from the table's end
   // to just past a list's 0x8F record. Between lists there is other data of varying length, so a list is found by
-  // stepping back from its 0x8F, 6 bytes at a time, while the records are events. That data follows each list: a
-  // u32 BE of minus the list's length (with its 0x8F record), then settings. The header's u32 BE at 0x7E is the
+  // stepping back from its 0x8F, 6 bytes at a time, while the records are events. Each list is followed by a 6-byte
+  // separator: a u32 BE of minus the list's length (with its 0x8F record), then 00 FF; the next list starts right after
+  // (its first records are its controllers and program change). The header's u32 BE at 0x7E is the
   // number of bytes after the table.
   const STH_SHIFT = 0x670;
   function isSth(b) { return b.length > 0xCAA && b[0] === 0 && b[1] === 1 && b[0x682] === 0x78 && ((b[0x686] << 8) | b[0x687]) === 120; }
