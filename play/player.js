@@ -51,6 +51,7 @@
   const N = isNode ? require('./chord-names.js') : window.Arranger.ChordNames;
 
   const START_DELAY = 30;            // ms between pressing START and the first beat (the voices go out first)
+  const VOICE_STEP = 2;              // ms between one part's voice setup and the next (see voices)
   const TAKE_BACK = 1;               // ms: a note-off at least this long after its note-on (see end)
   const BACKSTOP = 30;               // ms: a second note-off this long after a note ended early (see end)
   const BACKSTOP_AHEAD = 100;        // ms: a second note-off is sent this long before its time (sendBackstops)
@@ -128,7 +129,7 @@ const RECENT = 60;                 // ms: a note ended this soon after its start
       if (!first) return false;
       const t0 = this.clock() + START_DELAY;
       const batch = [];
-      this.style.parts.forEach((p) => this.map.voiceMessages(p).forEach((m) => batch.push({ time: t0 - START_DELAY, kind: 'ctl', data: m })));
+      this.voices(t0, batch);
       this.levels(t0 - START_DELAY, batch, true);
       this.neutral(t0 - START_DELAY, batch, true);
       this.history = [];
@@ -169,12 +170,25 @@ const RECENT = 60;                 // ms: a note ended this soon after its start
       const first = this.flow.start();
       this.flow.intro = intro;
       this.tempo = Math.max(20, Math.min(400, next.tempo || next.style.tempo));
-      next.style.parts.forEach((p) => this.map.voiceMessages(p).forEach((m) => batch.push({ time: at, kind: 'ctl', data: m })));
+      this.voices(at, batch);
       this.levels(at, batch, true);
       this.neutral(at, batch, true);
       if (!first) { this.releaseAll(at, batch); this.playing = false; this.stopAt = at; return false; }
       this.newSeg(first, at);
       return true;
+    }
+
+    // Every part's voice setup (bank, program, volume, pan, effects), ahead of the first beat at `at`: it starts
+    // START_DELAY before, one part every VOICE_STEP ms, all before `at`. Sent with the first notes and all at once, a
+    // style change mid-song crashed bismark bs-16i in AUM (2026-12-09): it loads an instrument per program change.
+    voices(at, batch) {
+      let t = at - START_DELAY;
+      this.style.parts.forEach((p) => {
+        const msgs = this.map.voiceMessages(p);
+        if (!msgs.length) return;
+        msgs.forEach((m) => batch.push({ time: t, kind: 'ctl', data: m }));
+        t = Math.min(at - 1, t + VOICE_STEP);
+      });
     }
 
     stop() {
