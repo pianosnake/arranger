@@ -1,7 +1,7 @@
 // Controls: the arranger's buttons played from other MIDI devices (a foot switch, pads, a controller). No DOM.
 //   new Controls(saved, { onAction(action), onLearn(action, assignment), holdMs, doubleMs, timer: { set, clear } })
 //   ACTIONS                 [{ id, name }]: start, immediate stop, ending (the selected one, then stop), start/ending
-//                           (the space bar's), intros, mains, previous /
+//                           (the space bar's), play / next var (starts; while playing, the next main), intros, mains, previous /
 //                           next main variation, fill, break, break / fill (the fill when the
 //                           style has no break), endings, sync start, solo percussion (drums only:
 //                           each press turns it on / off, it latches), auto fill, tap tempo, tempo down / up
@@ -39,6 +39,7 @@
 
   const ACTIONS = [
     { id: 'start', name: 'Start' }, { id: 'stop', name: 'Immediate Stop' }, { id: 'ending', name: 'Ending' }, { id: 'startEnding', name: 'Start / Ending' },
+    { id: 'playNext', name: 'Play / Next Var' },
     { id: 'introA', name: 'Intro A' }, { id: 'introB', name: 'Intro B' }, { id: 'introC', name: 'Intro C' },
     { id: 'mainA', name: 'Main A' }, { id: 'mainB', name: 'Main B' }, { id: 'mainC', name: 'Main C' }, { id: 'mainD', name: 'Main D' },
     { id: 'prevMain', name: 'Prev. Main Var' }, { id: 'nextMain', name: 'Next Main Var' },

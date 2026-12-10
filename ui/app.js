@@ -1687,6 +1687,8 @@
       else if (startWait.timer != null) stopWaiting('Start cancelled.');
       else if (sync.armed) { sync.armed = false; setStatus('Sync start off.'); }
     }
+    // PLAY / NEXT VAR: starts the style (as START); while it plays, the next main variation.
+    else if (id === 'playNext') { if (player.playing) stepMain(1); else if (startWait.timer == null) startStop(); }
     else if (id === 'ending') { if (player.playing) { if (player.flow.requestStop()) startStop(); else renderTransport(); } }
     else if (id === 'startEnding') startEnding();
     else if (id === 'syncStart') {
