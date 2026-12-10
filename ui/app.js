@@ -1639,7 +1639,11 @@
   }
   $('tap').addEventListener('click', tap);
   const controls = new A.Controls(state.controls, {
-    onAction: doAction,
+    // With the settings open a switch only learns: its action isn't played, the status line says which it was.
+    onAction: (id) => {
+      if (!settingsOpen()) { doAction(id); return; }
+      setStatus(`${A.Controls.ACTIONS.find((x) => x.id === id).name}: not played while the settings are open.`);
+    },
     onLearn: (id, a) => {
       // Learnt from another device than the one shown: show that one (its assignments are what changed).
       const ins = midi.access ? A.MidiPorts.list(midi.access.inputs) : [];
@@ -1647,7 +1651,9 @@
       if (a.port) { state.controlsDevice = p ? A.MidiPorts.ref(ins, p) : a.port; controls.assign(id, Object.assign({}, a, { port: state.controlsDevice })); }
       state.controls = controls.toJSON(); save();
       renderControls();
-      setStatus(`${A.Controls.ACTIONS.find((x) => x.id === id).name}: ${A.Controls.describe(a)}${p ? ' on ' + A.MidiPorts.label(ins, p) : ''}`);
+      const how = a.gesture ? ` (${a.gesture === 'hold' ? 'held' : 'double tap'})` : '';
+      const pcHold = a.type === 'pc' && a.gesture === 'hold' ? ' A program change can\'t be held: choose PRESS or DOUBLE.' : '';
+      setStatus(`${A.Controls.ACTIONS.find((x) => x.id === id).name}: ${A.Controls.describe(a)}${how}${p ? ' on ' + A.MidiPorts.label(ins, p) : ''}.${pcHold}`);
     },
   });
   // Next / previous main variation: the next (A -> B -> C -> D -> A) or previous (A -> D -> C -> B) main the style
@@ -1664,9 +1670,24 @@
     const m = /^(intro|main|ending)([A-D])$/.exec(id);
     if (m) { player.press(m[1], m[2]); renderTransport(); return; }
     if (id === 'fill' || id === 'break') { player.press(id, player.flow && player.flow.main); renderTransport(); return; }
+    // BREAK / FILL: the style's break, or its fill when it has none.
+    if (id === 'breakFill') {
+      const f = player.flow;
+      if (f) { player.press(f.breakFor(f.main) ? 'break' : 'fill', f.main); renderTransport(); }
+      return;
+    }
     if (id === 'nextMain') { stepMain(1); return; }
     if (id === 'prevMain') { stepMain(-1); return; }
-    if (id === 'startStop') startStop();
+    // START only starts (a press while playing or waiting for the sound does nothing); IMMEDIATE STOP stops at once,
+    // or cancels a start that waits for the sound or SYNC START; ENDING plays the selected ending, then stops (none
+    // selected, or already in the ending: at once). START / ENDING is the space bar's: both in one.
+    if (id === 'start') { if (!player.playing && startWait.timer == null) startStop(); }
+    else if (id === 'stop') {
+      if (player.playing) startStop();
+      else if (startWait.timer != null) stopWaiting('Start cancelled.');
+      else if (sync.armed) { sync.armed = false; setStatus('Sync start off.'); }
+    }
+    else if (id === 'ending') { if (player.playing) { if (player.flow.requestStop()) startStop(); else renderTransport(); } }
     else if (id === 'startEnding') startEnding();
     else if (id === 'syncStart') {
       // A switch arms a start on the next chord, once (SETTINGS › KEYBOARD › SYNC START: always).
@@ -1684,7 +1705,7 @@
   }
   // CONTROLS in the settings. DEVICE: the connected inputs, devices with assignments that aren't connected, and ANY
   // DEVICE; each keeps its own assignments and they all work at once. Below it, each action with what it's assigned to
-  // on that device, LEARN and ✕. Shown first: the saved choice, else a connected device with assignments, else the
+  // on that device, its gesture (PRESS, DOUBLE, HOLD: one switch can have an action for each), LEARN and ✕. Shown first: the saved choice, else a connected device with assignments, else the
   // first input.
   function controlDevices() {
     const ins = midi.access ? A.MidiPorts.list(midi.access.inputs) : [];
@@ -1701,6 +1722,8 @@
     return (want && items.find((it) => (want.any ? it.ref === null : A.Controls.sameDevice(it.ref, want)))) ||
       items.find((it) => it.ref && it.on && has(it)) || items[0];
   }
+  const learnGesture = {};          // the gesture an action not yet assigned will be learnt as (not saved)
+  const gestureOptions = (g) => A.Controls.GESTURES.map((x) => `<option value="${x.id}"${x.id === g ? ' selected' : ''}>${x.name.toUpperCase()}</option>`).join('');
   function renderControls() {
     const items = controlDevices(), dev = shownDevice(items), port = dev.ref;
     $('ctl-device').innerHTML = items.map((it, k) => `<option value="${k}">${esc(it.label)}</option>`).join('');
@@ -1708,10 +1731,13 @@
     const clash = controls.conflicts(port);         // the same switch on two actions: shown in red
     $('controls-list').innerHTML = A.Controls.ACTIONS.map((act) => {
       const a = controls.get(act.id, port), learning = controls.learning === act.id;
-      return `<div class="ctl-row${a ? ' set' : ''}${clash[act.id] ? ' clash' : ''}" data-act="${act.id}"${clash[act.id] ? ' title="This switch is also assigned to another action: one press does both"' : ''}><div class="ctl-line"><span class="ctl-name">${esc(act.name)}</span>` +
-        `<span class="ctl-what">${learning ? 'press a switch…' : esc(A.Controls.describe(a))}</span>` +
+      const g = a ? (a.gesture || 'press') : (learnGesture[act.id] || 'press');
+      // The switch goes on a line of its own under the name (only when there is one), so it's never cut short.
+      return `<div class="ctl-row${a ? ' set' : ''}${clash[act.id] ? ' clash' : ''}" data-act="${act.id}"${clash[act.id] ? ' title="This switch and gesture is also assigned to another action: one press does both"' : ''}><div class="ctl-line"><span class="ctl-name">${esc(act.name)}</span>` +
+        `<select class="ctl-gesture" data-gesture aria-label="Gesture">${gestureOptions(g)}</select>` +
         `<button class="btn" type="button" data-learn aria-pressed="${learning}">LEARN</button>` +
-        (a ? '<button class="btn" type="button" data-clear aria-label="Remove">✕</button>' : '') + '</div></div>';
+        (a ? '<button class="btn" type="button" data-clear aria-label="Remove">✕</button>' : '<span class="ctl-x"></span>') + '</div>' +
+        (learning || a ? `<div class="ctl-what">${learning ? 'press a switch…' : esc(A.Controls.describe(a))}</div>` : '') + '</div>';
     }).join('');
   }
   $('ctl-device').addEventListener('change', (ev) => {
@@ -1726,9 +1752,20 @@
     if (!row || !b) return;
     const id = row.getAttribute('data-act'), port = shownDevice(controlDevices()).ref;
     // LEARN takes the next press from any device: shown on ANY DEVICE, it's kept for any device.
-    if (b.hasAttribute('data-learn')) { if (controls.learning === id) controls.cancelLearn(); else controls.learn(id, port === null); }
+    if (b.hasAttribute('data-learn')) { if (controls.learning === id) controls.cancelLearn(); else controls.learn(id, port === null, learnGesture[id]); }
     else if (b.hasAttribute('data-clear')) controls.clear(id, port);
     state.controls = controls.toJSON(); save();
+    renderControls();
+  });
+
+  // The gesture: an assigned action's changes at once; an unassigned one's is what LEARN will take.
+  $('controls-list').addEventListener('change', (ev) => {
+    const sel = ev.target.closest('[data-gesture]'), row = ev.target.closest('.ctl-row');
+    if (!sel || !row) return;
+    const id = row.getAttribute('data-act'), port = shownDevice(controlDevices()).ref, a = controls.get(id, port);
+    learnGesture[id] = sel.value;
+    if (controls.learning === id) controls.learn(id, port === null, sel.value);
+    if (a) { controls.assign(id, Object.assign(a, { gesture: sel.value })); state.controls = controls.toJSON(); save(); }
     renderControls();
   });
 

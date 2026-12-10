@@ -11,7 +11,7 @@ A Web MIDI page that plays Yamaha `.sty` and Roland `.stl` / `.sth` accompanimen
 
 ## Features
 
-1. **Learn MIDI controls:** any button can be assigned to a CC, a note or a program change from any MIDI device, so foot switches, pads and knobs can run the arranger.
+1. **Learn MIDI controls:** any button can be assigned to a CC, a note or a program change from any MIDI device, so foot switches, pads and knobs can run the arranger. One switch can do three things: a press, a double tap and a hold.
 2. **Yamaha and Roland styles,** including odd meters. Upload your own.
 3. **Chord detection** below a split point, with chord latch, inversions and slash chords, or tap chords on the screen.
 4. **Arranger sections:** intros, mains, fills, break and endings, with sync start ("chord starts style"). The last intro and ending you picked are remembered for each style.
