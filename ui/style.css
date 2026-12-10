@@ -120,8 +120,10 @@ body {
 .row { display: flex; align-items: center; gap: 6px; padding: 6px 2px; border-bottom: 1px solid #2a2c31; cursor: pointer; }
 /* The style list draws only the rows in view (ui/virtual-list.js); these keep the rest's place. */
 .vspace { pointer-events: none; }
-.row.on { background: #4a3a22; box-shadow: inset 3px 0 0 var(--accent); }
-.row.on .row-name { color: var(--accent-soft); }
+/* The chosen style: red, so it doesn't look like the amber folder headers. */
+.row.on { background: #5c2224; box-shadow: inset 4px 0 0 #e0514a; }
+.row.on .row-name { color: #ffb3ad; font-weight: 600; }
+.row.on .row-sub { color: #e8a09a; }
 .row .row-main { flex: 1; min-width: 0; }
 .row .row-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .row-star { width: .75em; height: .75em; fill: #f5d742; margin-right: 4px; vertical-align: -1px; }   /* a favourite: yellow */

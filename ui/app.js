@@ -1674,8 +1674,8 @@
       setStatus(sync.armed ? 'Sync start: the next chord starts the style.' : 'Sync start off.');
     }
     else if (id === 'tapTempo') tap();
-    else if (id === 'tempoDown') changeTempo(player.tempo - 1);
-    else if (id === 'tempoUp') changeTempo(player.tempo + 1);
+    else if (id === 'tempoDown') changeTempo(player.tempo - 5);
+    else if (id === 'tempoUp') changeTempo(player.tempo + 5);
     else if (id === 'soloPerc') {
       // It latches: each press of its switch turns it on, the next one off.
       player.setSoloPercussion(!player.soloPercussion);
