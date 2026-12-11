@@ -1732,14 +1732,15 @@
     $('ctl-device').value = String(items.indexOf(dev));
     const clash = controls.conflicts(port);         // the same switch on two actions: shown in red
     $('controls-list').innerHTML = A.Controls.ACTIONS.map((act) => {
-      const a = controls.get(act.id, port), learning = controls.learning === act.id;
+      const all = controls.all(act.id, port), a = all[0], learning = controls.learning === act.id;
       const g = a ? (a.gesture || 'press') : (learnGesture[act.id] || 'press');
-      // The switch goes on a line of its own under the name (only when there is one), so it's never cut short.
+      // Each switch on a line of its own under the name, with its own ✕ (an action can have several: a pedal and a
+      // button on one input). LEARN adds one; learning a switch it has already replaces that one.
       return `<div class="ctl-row${a ? ' set' : ''}${clash[act.id] ? ' clash' : ''}" data-act="${act.id}"${clash[act.id] ? ' title="This switch and gesture is also assigned to another action: one press does both"' : ''}><div class="ctl-line"><span class="ctl-name">${esc(act.name)}</span>` +
         `<select class="ctl-gesture" data-gesture aria-label="Gesture">${gestureOptions(g)}</select>` +
-        `<button class="btn" type="button" data-learn aria-pressed="${learning}">LEARN</button>` +
-        (a ? '<button class="btn" type="button" data-clear aria-label="Remove">✕</button>' : '<span class="ctl-x"></span>') + '</div>' +
-        (learning || a ? `<div class="ctl-what">${learning ? 'press a switch…' : esc(A.Controls.describe(a))}</div>` : '') + '</div>';
+        `<button class="btn" type="button" data-learn aria-pressed="${learning}" title="${a ? 'Add another switch for this action' : 'Press a switch for this action'}">${a ? '+ LEARN' : 'LEARN'}</button></div>` +
+        all.map((x, k) => `<div class="ctl-sw"><span class="ctl-what">${esc(A.Controls.describe(x))}</span><button class="btn" type="button" data-clear data-k="${k}" aria-label="Remove this switch">✕</button></div>`).join('') +
+        (learning ? '<div class="ctl-sw"><span class="ctl-what">press a switch…</span></div>' : '') + '</div>';
     }).join('');
   }
   $('ctl-device').addEventListener('change', (ev) => {
@@ -1754,8 +1755,10 @@
     if (!row || !b) return;
     const id = row.getAttribute('data-act'), port = shownDevice(controlDevices()).ref;
     // LEARN takes the next press from any device: shown on ANY DEVICE, it's kept for any device.
-    if (b.hasAttribute('data-learn')) { if (controls.learning === id) controls.cancelLearn(); else controls.learn(id, port === null, learnGesture[id]); }
-    else if (b.hasAttribute('data-clear')) controls.clear(id, port);
+    const a = controls.get(id, port);
+    // A new switch takes the action's gesture (the menu), the same as its other switches.
+    if (b.hasAttribute('data-learn')) { if (controls.learning === id) controls.cancelLearn(); else controls.learn(id, port === null, a ? a.gesture : learnGesture[id]); }
+    else if (b.hasAttribute('data-clear')) { const x = controls.all(id, port)[Number(b.getAttribute('data-k'))]; if (x) controls.remove(id, x); }
     state.controls = controls.toJSON(); save();
     renderControls();
   });
@@ -1767,7 +1770,7 @@
     const id = row.getAttribute('data-act'), port = shownDevice(controlDevices()).ref, a = controls.get(id, port);
     learnGesture[id] = sel.value;
     if (controls.learning === id) controls.learn(id, port === null, sel.value);
-    if (a) { controls.assign(id, Object.assign(a, { gesture: sel.value })); state.controls = controls.toJSON(); save(); }
+    if (a) { controls.setGesture(id, port, sel.value); state.controls = controls.toJSON(); save(); }
     renderControls();
   });
 
@@ -1781,10 +1784,21 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
   // BACKUP › ALL: the whole library. FAVORITES: only the starred styles (same zip format, RESTORE reads both).
+  // What happened shows under BACKUP too: on a phone the settings cover the page's messages, and the browser often
+  // saves the zip to Downloads without a word.
+  function backupNote(html, warn) {
+    const el = $('backup-status');
+    el.hidden = !html; el.innerHTML = html || ''; el.classList.toggle('warn', !!warn);
+  }
   async function saveZip(favoritesOnly) {
     const count = library ? library.list({ favorites: favoritesOnly }).length : 0;
-    if (!count) { showMessages(`<div class="warn">${favoritesOnly ? 'No favorites yet: star a style next to its name.' : 'No styles to back up.'}</div>`); return; }
+    if (!count) {
+      const msg = favoritesOnly ? 'No favorites yet: star a style next to its name.' : 'No styles to back up.';
+      showMessages(`<div class="warn">${msg}</div>`); backupNote(msg, true);
+      return;
+    }
     setStatus('Making the zip…');
+    backupNote(`Making the zip of ${count} ${favoritesOnly ? 'favorite' : 'style'}${count === 1 ? '' : 's'}…`);
     try {
       const zip = await A.LibraryBackup.backup(library, favoritesOnly ? { favorites: true } : undefined);
       const d = new Date(), pad = (x) => String(x).padStart(2, '0');
@@ -1792,7 +1806,11 @@
       download(name, 'application/zip', zip);
       const size = zip.length >= 1024 * 1024 ? `${(zip.length / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(zip.length / 1024)} KB`;
       showMessages(`<div>Saved ${count} ${favoritesOnly ? 'favorite' : 'style'}${count === 1 ? '' : 's'} in ${esc(name)} (${size}).</div>`);
-    } catch (e) { showMessages(`<div class="warn">Saving failed: ${esc(e.message || String(e))}</div>`); }
+      backupNote(`Downloaded <b>${esc(name)}</b>: ${count} ${favoritesOnly ? 'favorite' : 'style'}${count === 1 ? '' : 's'}, ${size}. It's in your Downloads folder.`);
+    } catch (e) {
+      showMessages(`<div class="warn">Saving failed: ${esc(e.message || String(e))}</div>`);
+      backupNote(`Saving failed: ${esc(e.message || String(e))}`, true);
+    }
     setStatus(midi.input ? midi.input.name : '');
   }
   // CLEAR ALL: two taps, like deleting one style (the first turns it into DELETE N STYLES? for 3 s).

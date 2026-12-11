@@ -7,11 +7,14 @@
 //                           each press turns it on / off, it latches), auto fill, tap tempo, tempo down / up
 //   Each device (input port) has its own assignments, and they all work at once: an action can be on a foot switch
 //   and on a pad controller. A device keeps them while it's unplugged. port null: any device.
-//   get(id, port) / assign(id, a) / clear(id, port) / toJSON()
+//   get(id, port) / all(id, port) / assign(id, a) / remove(id, a) / clear(id, port) / setGesture(id, port, g) / toJSON()
 //     assignment { port: { id, name, nth } | null (any port), channel: 1-16 | 0 (any), type: 'cc' | 'note' | 'pc',
 //                  number, gesture: 'double' | 'hold' (left out: a plain press), invert: true (a reversed CC pedal) }
-//     get(id, port): that device's assignment of the action (port undefined: the first one, any device).
-//     assign replaces the action's assignment on the same device. clear(id, port): that device's (undefined: all).
+//     An action can have several switches on one device (a pedal and a button that both come in on AUM's one input).
+//     get(id, port): that device's first assignment of the action (port undefined: any device); all(): every one.
+//     assign adds a switch to the action, or replaces the one on the same device, kind, channel and number (learning
+//     the same switch again). remove(id, a): that one switch. clear(id, port): that device's (undefined: all).
+//     setGesture: the gesture of all the action's switches on that device (one menu per action).
 //     toJSON(): [{ action, port, channel, type, number }]; the constructor also reads the older { action: assignment }
 //   devices()               the ports that have assignments (null for any port), in the order first assigned
 //   sameDevice(a, b)        two saved ports are the same device (null = any port: only the same as null)
@@ -38,13 +41,13 @@
   'use strict';
 
   const ACTIONS = [
-    { id: 'start', name: 'Start' }, { id: 'stop', name: 'Immediate Stop' }, { id: 'ending', name: 'Ending' }, { id: 'startEnding', name: 'Start / Ending' },
-    { id: 'playNext', name: 'Play / Next Var' },
+    { id: 'start', name: 'Start' }, { id: 'stop', name: 'Immediate Stop' }, { id: 'ending', name: 'End' }, { id: 'startEnding', name: 'Start; End' },
+    { id: 'playNext', name: 'Start; Next Var' },
     { id: 'introA', name: 'Intro A' }, { id: 'introB', name: 'Intro B' }, { id: 'introC', name: 'Intro C' },
     { id: 'mainA', name: 'Main A' }, { id: 'mainB', name: 'Main B' }, { id: 'mainC', name: 'Main C' }, { id: 'mainD', name: 'Main D' },
     { id: 'prevMain', name: 'Prev. Main Var' }, { id: 'nextMain', name: 'Next Main Var' },
-    { id: 'fill', name: 'Fill' }, { id: 'break', name: 'Break' }, { id: 'breakFill', name: 'Break / Fill' },
-    { id: 'endingA', name: 'Ending A' }, { id: 'endingB', name: 'Ending B' }, { id: 'endingC', name: 'Ending C' },
+    { id: 'fill', name: 'Fill' }, { id: 'break', name: 'Break' }, { id: 'breakFill', name: 'Break; Fill' },
+    { id: 'endingA', name: 'End A' }, { id: 'endingB', name: 'End B' }, { id: 'endingC', name: 'End C' },
     { id: 'syncStart', name: 'Sync Start' }, { id: 'soloPerc', name: 'Solo Percussion' },
     { id: 'tapTempo', name: 'Tap Tempo' }, { id: 'tempoDown', name: 'Tempo down' }, { id: 'tempoUp', name: 'Tempo up' },
   ];
@@ -92,11 +95,21 @@
       const k = this.find(id, port);
       return k < 0 ? null : strip(this.list[k]);
     }
+    all(id, port) { return this.list.filter((a) => a.action === id && (port === undefined || sameDevice(a.port, port))).map(strip); }
+    // The same switch: device, kind, channel and number.
+    sameSwitch(a, b) { return sameDevice(a.port, b.port) && a.type === b.type && a.number === b.number && (a.channel || 0) === (b.channel || 0); }
     assign(id, a) {
       if (!BY_ID[id]) return;
       const item = Object.assign(strip(a), { action: id });
-      const k = this.find(id, item.port);
+      const k = this.list.findIndex((x) => x.action === id && this.sameSwitch(x, item));
       if (k >= 0) this.list[k] = item; else this.list.push(item);
+    }
+    remove(id, a) { this.list = this.list.filter((x) => !(x.action === id && this.sameSwitch(x, strip(a)))); }
+    setGesture(id, port, gesture) {
+      this.list.forEach((x) => {
+        if (x.action !== id || !sameDevice(x.port, port)) return;
+        if (gestureOf({ gesture }) === 'press') delete x.gesture; else x.gesture = gesture;
+      });
     }
     clear(id, port) { this.list = this.list.filter((a) => !(a.action === id && (port === undefined || sameDevice(a.port, port)))); }
     toJSON() { return copy(this.list); }

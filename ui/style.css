@@ -74,7 +74,12 @@ body {
 .ctl-line { display: flex; align-items: center; gap: 4px; }
 .ctl-name { flex: 1; min-width: 0; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctl-what { font: 11px var(--lcd-font); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ctl-row .btn[data-clear], .ctl-x { width: 26px; flex: none; padding-left: 0; padding-right: 0; }   /* ✕, or its place: the menus and LEARN line up */
+.ctl-row .btn[data-learn] { width: 66px; flex: none; padding-left: 0; padding-right: 0; }   /* LEARN and + LEARN: the menus line up */
+.backup-status { color: #7fd17f; }   /* under BACKUP: the zip was downloaded */
+.backup-status.warn { color: #e0796f; }
+.ctl-sw { display: flex; align-items: center; gap: 4px; }   /* one switch of the action: what it is, ✕ */
+.ctl-sw .ctl-what { flex: 1; min-width: 0; }
+.ctl-row .btn[data-clear] { width: 26px; flex: none; padding-left: 0; padding-right: 0; }
 .ctl-row.set .ctl-what { color: var(--lcd-text); }
 .ctl-row .btn { min-height: 22px; padding: 1px 6px; font-size: 10px; }
 .ctl-row select {

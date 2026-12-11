@@ -273,6 +273,7 @@
             <button id="lib-backup" class="btn" type="button" title="Save every style as a zip">ALL</button>
             <button id="lib-backup-fav" class="btn" type="button" title="Save only the favorite (starred) styles as a zip">FAVORITES</button>
           </div>
+          <div class="note backup-status" id="backup-status" hidden></div>
           <div class="field">LIBRARY
             <!-- A label for the input, as + is: iPad web views often ignore a script opening a hidden file input. -->
             <label id="lib-restore" for="lib-zip" class="btn" title="Add the styles from a backup zip, or from any zip of .sty / .stl / .sth files">RESTORE</label>
@@ -282,7 +283,7 @@
         </section>
         <section class="set-group wide">
           <div class="group-title">CONTROLS</div>
-          <div class="note">Play the buttons from a foot switch, pads or a controller: tap LEARN, then press the switch (a CC, note or program change). One switch can do up to three things: set one action to PRESS, another to DOUBLE (two quick presses) and another to HOLD. A switch with DOUBLE or HOLD actions plays its PRESS action a little later, once it knows which one you meant. Each device keeps its own assignments, and they all work at once.</div>
+          <div class="note">Play the buttons from a foot switch, pads or a controller: tap LEARN, then press the switch (a CC, note or program change). An action can have several switches, even on one input (a pedal and a button in AUM): + LEARN adds another, ✕ removes one. One switch can do up to three things: set one action to PRESS, another to DOUBLE (two quick presses) and another to HOLD. A switch with DOUBLE or HOLD actions plays its PRESS action a little later, once it knows which one you meant. Each device keeps its own assignments, and they all work at once.</div>
           <label class="field ctl-device" title="Whose assignments are shown. LEARN takes the next press from any device and keeps it for that device (on ANY DEVICE: for every device).">DEVICE
             <select id="ctl-device"></select>
           </label>
