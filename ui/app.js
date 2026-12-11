@@ -1716,10 +1716,12 @@
     else if (id === 'tapTempo') tap();
     else if (id === 'tempoDown') changeTempo(player.tempo - 5);
     else if (id === 'tempoUp') changeTempo(player.tempo + 5);
-    else if (id === 'soloPerc') {
-      // It latches: each press of its switch turns it on, the next one off. A chord played turns it off too (endSoloPerc).
-      player.setSoloPercussion(!player.soloPercussion);
-      setStatus(player.soloPercussion ? 'Solo percussion: only the drums play.' : 'Solo percussion off.');
+    else if (id === 'soloPerc' || id === 'soloPercBass') {
+      // It latches: each press of its switch turns it on, the next one off. A chord played turns it off too
+      // (endSoloPerc). AND BASS keeps the bass playing with the drums; pressing the other one while on switches to it.
+      const bass = id === 'soloPercBass', same = player.soloPercussion && player.soloBass === bass;
+      player.setSoloPercussion(!same, bass);
+      setStatus(!player.soloPercussion ? 'Solo percussion off.' : bass ? 'Solo percussion and bass: only the drums and bass play.' : 'Solo percussion: only the drums play.');
     }
   }
   // CONTROLS in the settings. DEVICE: the connected inputs, devices with assignments that aren't connected, and ANY

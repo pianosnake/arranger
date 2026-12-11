@@ -3,7 +3,7 @@
 //   ACTIONS                 [{ id, name }]: start, immediate stop, ending (the selected one, then stop), start/ending
 //                           (the space bar's), play / next var (starts; while playing, the next main), intros, mains, previous /
 //                           next main variation, fill, break, break / fill (the fill when the
-//                           style has no break), endings, sync start, solo percussion (drums only:
+//                           style has no break), endings, sync start, solo percussion (drums only; and bass:
 //                           each press turns it on / off, it latches), auto fill, tap tempo, tempo down / up
 //   Each device (input port) has its own assignments, and they all work at once: an action can be on a foot switch
 //   and on a pad controller. A device keeps them while it's unplugged. port null: any device.
@@ -49,6 +49,7 @@
     { id: 'fill', name: 'Fill' }, { id: 'break', name: 'Break' }, { id: 'breakFill', name: 'Break; Fill' },
     { id: 'endingA', name: 'End A' }, { id: 'endingB', name: 'End B' }, { id: 'endingC', name: 'End C' },
     { id: 'syncStart', name: 'Sync Start' }, { id: 'soloPerc', name: 'Solo Percussion' },
+    { id: 'soloPercBass', name: 'Solo Percussion and Bass' },
     { id: 'tapTempo', name: 'Tap Tempo' }, { id: 'tempoDown', name: 'Tempo down' }, { id: 'tempoUp', name: 'Tempo up' },
   ];
   const GESTURES = [{ id: 'press', name: 'Press' }, { id: 'double', name: 'Double' }, { id: 'hold', name: 'Hold' }];

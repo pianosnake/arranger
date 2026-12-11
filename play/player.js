@@ -29,8 +29,9 @@
 //   setNoteFloors({ partId: note })    notes of that part below `note` (as written in the pattern) aren't played:
 //                                      Roland guitar parts use keys far below a guitar's range for strum / fret
 //                                      noises, which a GM guitar plays as very low notes
-//   setSoloPercussion(on)              only the drum parts play (the others are silent until it's turned off); turning
-//                                      it on ends the other parts' sounding notes at once
+//   setSoloPercussion(on, withBass)    only the drum parts play, and with withBass the bass too (the others are
+//                                      silent until it's turned off); turning it on ends the other parts' sounding
+//                                      notes at once. soloPercussion / soloBass: what's on
 //   setTempo(bpm)                      quarter notes per minute
 //   setVolume(factor)                  the style's overall volume, 0..1.5 (1 = as written): every part's volume
 //                                      (CC 7: the style's own, at its start and in its patterns; 100 where it sets none)
@@ -81,7 +82,7 @@ const RECENT = 60;                 // ms: a note ended this soon after its start
       this.backstops = [];           // second note-offs not sent yet: { ch, note, off, time, id } (see backstop)
       this.volume = 1;
       this.floors = {}; this.ceilings = {};
-      this.soloPercussion = false;
+      this.soloPercussion = false; this.soloBass = false;
       this.baseVolume = {};          // channel -> the last CC 7 value the style asked for (before scaling)
       this.playing = false; this.handle = null;
       this.seg = null;               // { section, anchorTick, anchorTime, mspt, time }: the timeline being scheduled
@@ -271,11 +272,12 @@ const RECENT = 60;                 // ms: a note ended this soon after its start
     }
     // Whether a part plays now: SOLO PERCUSSION (drums only) and MIXER's solo (map.audible; a map without it: all).
     audible(part) {
-      if (this.soloPercussion && part.role !== 'drums') return false;
+      if (this.soloPercussion && part.role !== 'drums' && !(this.soloBass && part.role === 'bass')) return false;
       return !this.map || !this.map.audible || this.map.audible(part.id);
     }
-    setSoloPercussion(on) {
+    setSoloPercussion(on, withBass) {
       this.soloPercussion = !!on;
+      this.soloBass = !!on && !!withBass;
       this.silence();
     }
     // Notes of parts that no longer play end now (a solo, SOLO PERCUSSION). Parts coming back play from their next notes.
