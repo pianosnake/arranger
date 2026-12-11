@@ -65,9 +65,10 @@
   // ---------- chords and keyboard ----------
   const detector = new A.ChordDetector({
     memory: state.memory,
-    onChord: (c) => { renderChord(c); player.setChord(c); fromKeys(); markPad(); },     // null (memory off, keys up): rhythm only
+    onChord: (c) => { if (c) endSoloPerc(); renderChord(c); player.setChord(c); fromKeys(); markPad(); },     // null (memory off, keys up): rhythm only
     // SYNC START (once) or CHORD STARTS STYLE (always): a chord while stopped starts the style.
     onPress: () => {
+      endSoloPerc();                               // the same chord again (no chord change) counts too
       if (fromKeys()) markPad();
       if (!current || player.playing || !(sync.armed || state.chordStart)) return;
       sync.armed = false;
@@ -75,6 +76,12 @@
     },
   });
   const sync = { armed: false };
+  // SOLO PERCUSSION ends when a chord is played (keys, the CHORDS pad): the other parts come back with it.
+  function endSoloPerc() {
+    if (!player.soloPercussion) return;
+    player.setSoloPercussion(false);
+    setStatus('Solo percussion off: a chord was played.');
+  }
   const keyboard = new A.KeyboardInput({
     channel: state.channel, split: state.split,
     lower: detector,   // the keys from the split up aren't played: the player's own synth or app plays the right hand
@@ -373,7 +380,9 @@
     $('out-mode').value = state.outMode;
     $('out-port-field').hidden = on;
     $('sf-field').hidden = !on;
-    $('sf-mem-note').hidden = !on;                 // a bank costs about its file size in memory
+    // A hidden setting's explanation goes with it (its ? is hidden too).
+    if (on) { $('help-port').hidden = true; $('out-port-field').querySelector('.help-btn').setAttribute('aria-expanded', 'false'); }
+    else { $('help-bank').hidden = true; $('sf-field').querySelector('.help-btn').setAttribute('aria-expanded', 'false'); }
     $('sf-name').textContent = sfView.loading ? 'Loading…' : (synth.bankName || 'No bank');
     let text = sfView.msg, warn = sfView.warn;
     if (synth.status === 'error') { text = `The synth didn't start: ${synth.error}`; warn = true; } else if (synth.status === 'starting') text = 'Starting the synth…';
@@ -658,7 +667,6 @@
     $('chord-start').checked = state.chordStart;
     $('style-fx').checked = state.styleFx;
     $('play-bg').checked = state.playInBackground;
-    $('play-bg-note').hidden = !state.playInBackground;
   }
   // The settings open as a window over the whole page; ✕, Escape or a tap on the dark background closes it. On phones
   // (the same sizes as the style drawer) they're a drawer that slides in from the right, under the gear, and slides
@@ -676,6 +684,15 @@
   const settingsOpen = () => !$('settings-modal').hidden && !settingsClosing;
 
   $('side-gear').addEventListener('click', () => showSettings(!settingsOpen()));
+  // ? next to a setting (or a group's title): shows or hides its explanation, just under it.
+  $('pane-settings').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.help-btn');
+    if (!b) return;
+    ev.preventDefault();                           // a ? inside a checkbox's label doesn't toggle it
+    const el = $(b.getAttribute('data-help')), open = el.hidden;
+    el.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+  });
   $('settings-close').addEventListener('click', () => showSettings(false));
   $('settings-modal').addEventListener('click', (ev) => { if (ev.target === $('settings-modal')) showSettings(false); });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && settingsOpen()) showSettings(false); });
@@ -1700,7 +1717,7 @@
     else if (id === 'tempoDown') changeTempo(player.tempo - 5);
     else if (id === 'tempoUp') changeTempo(player.tempo + 5);
     else if (id === 'soloPerc') {
-      // It latches: each press of its switch turns it on, the next one off.
+      // It latches: each press of its switch turns it on, the next one off. A chord played turns it off too (endSoloPerc).
       player.setSoloPercussion(!player.soloPercussion);
       setStatus(player.soloPercussion ? 'Solo percussion: only the drums play.' : 'Solo percussion off.');
     }
@@ -1800,13 +1817,17 @@
     setStatus('Making the zip…');
     backupNote(`Making the zip of ${count} ${favoritesOnly ? 'favorite' : 'style'}${count === 1 ? '' : 's'}…`);
     try {
-      const zip = await A.LibraryBackup.backup(library, favoritesOnly ? { favorites: true } : undefined);
+      // ALL also keeps the controller assignments (CONTROLS), so a restore on another device needn't learn them again.
+      const zip = favoritesOnly ? await A.LibraryBackup.backup(library, { favorites: true })
+        : await A.LibraryBackup.backup(library, undefined, { controls: controls.toJSON() });
       const d = new Date(), pad = (x) => String(x).padStart(2, '0');
       const name = `arranger-${favoritesOnly ? 'favorites' : 'styles'}-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.zip`;
       download(name, 'application/zip', zip);
       const size = zip.length >= 1024 * 1024 ? `${(zip.length / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(zip.length / 1024)} KB`;
       showMessages(`<div>Saved ${count} ${favoritesOnly ? 'favorite' : 'style'}${count === 1 ? '' : 's'} in ${esc(name)} (${size}).</div>`);
-      backupNote(`Downloaded <b>${esc(name)}</b>: ${count} ${favoritesOnly ? 'favorite' : 'style'}${count === 1 ? '' : 's'}, ${size}. It's in your Downloads folder.`);
+      const nCtl = favoritesOnly ? 0 : controls.toJSON().length;
+      backupNote(`Downloaded <b>${esc(name)}</b>: ${count} ${favoritesOnly ? 'favorite' : 'style'}${count === 1 ? '' : 's'}` +
+        `${nCtl ? ` and ${nCtl} controller assignment${nCtl === 1 ? '' : 's'}` : ''}, ${size}. It's in your Downloads folder.`);
     } catch (e) {
       showMessages(`<div class="warn">Saving failed: ${esc(e.message || String(e))}</div>`);
       backupNote(`Saving failed: ${esc(e.message || String(e))}`, true);
@@ -1849,12 +1870,24 @@
     try {
       const bytes = new Uint8Array(await (f.arrayBuffer ? f.arrayBuffer() : new Response(f).arrayBuffer()));
       const r = await A.LibraryBackup.restore(library, bytes, (done, total) => setStatus(`Restoring ${done} / ${total}…`));
+      // The backup's controller assignments join the ones here (the same switch for an action replaces it).
+      let nCtl = 0;
+      if (r.appSettings && Array.isArray(r.appSettings.controls)) {
+        new A.Controls(r.appSettings.controls).toJSON().forEach((a) => { controls.assign(a.action, a); nCtl++; });
+        state.controls = controls.toJSON(); save();
+        renderControls();
+      }
       const lines = [`<div>From ${esc(f.name)}: added ${r.added.length} style${r.added.length === 1 ? '' : 's'}` +
         (r.duplicates.length ? `, ${r.duplicates.length} already in the library` : '') +
+        (nCtl ? `, ${nCtl} controller assignment${nCtl === 1 ? '' : 's'}` : '') +
         (r.failed.length ? `, ${r.failed.length} skipped:` : '.') + '</div>'];
       r.failed.slice(0, 30).forEach((x) => lines.push(`<div class="warn">${esc(x.name)}: ${esc(x.error)}</div>`));
       showMessages(lines.join(''));
-    } catch (e) { showMessages(`<div class="warn">Couldn't restore ${esc(f.name)}: ${esc(e.message || String(e))}</div>`); }
+      backupNote(lines[0] + (r.failed.length ? '<div>The skipped files are listed on the page.</div>' : ''));
+    } catch (e) {
+      showMessages(`<div class="warn">Couldn't restore ${esc(f.name)}: ${esc(e.message || String(e))}</div>`);
+      backupNote(`Couldn't restore ${esc(f.name)}: ${esc(e.message || String(e))}`, true);
+    }
     view.importing = false;
     setStatus(midi.input ? midi.input.name : '');
     renderLibrary();

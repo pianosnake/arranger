@@ -1,9 +1,12 @@
 // LibraryBackup: the whole style library as one zip file, and back. No DOM.
-//   backup(library, filter?) -> Promise<Uint8Array>    a zip with (filter: StyleLibrary.list's, e.g. { favorites: true }):
+//   backup(library, filter?, appSettings?) -> Promise<Uint8Array>    a zip with (filter: StyleLibrary.list's, e.g.
+//   { favorites: true }):
 //     - library.json: { app: 'arranger', version: 1, exported, styles: [{ file, fileName, folder, favorite,
-//       settings, added }] }
+//       settings, added }], appSettings? } (appSettings: the page's own, e.g. { controls }: BACKUP › ALL keeps the
+//       controller assignments, so a new device needn't learn them again)
 //     - each style file under styles/<folder>/<file name>, so the zip is also usable as a plain folder of styles
-//   restore(library, zipBytes, onProgress) -> Promise<{ added, duplicates, failed, settings }>
+//   restore(library, zipBytes, onProgress) -> Promise<{ added, duplicates, failed, settings, appSettings }>
+//     appSettings: the backup's, or null (the page decides what to do with them).
 //     Adds every style in the zip. With a library.json, favourites, per-style settings (tempo, beat groups) and the
 //     date added come back too. A style that is already in the library keeps its own settings, but gets a
 //     favourite star the backup had. Without a library.json (any zip of .sty / .stl files, e.g. a style pack),
@@ -19,7 +22,7 @@
   const MANIFEST = 'library' + '.json';   // two parts: MIDIWeb's offline save rewrites file-like strings in scripts
   const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\x00-\x1F]/g, '_').trim();
 
-  async function backup(library, filter) {
+  async function backup(library, filter, appSettings) {
     const entries = library.list(filter);
     const files = [], styles = [], used = {};
     for (let k = 0; k < entries.length; k++) {
@@ -36,6 +39,7 @@
       styles.push({ file, fileName: e.fileName, folder: e.folder || '', favorite: !!e.favorite, settings: e.settings || {}, added: e.added });
     }
     const manifest = { app: 'arranger', version: 1, exported: new Date().toISOString(), styles };
+    if (appSettings) manifest.appSettings = appSettings;
     files.unshift({ name: MANIFEST, data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)), date: new Date() });
     return Zip.zip(files);
   }
@@ -58,8 +62,11 @@
         items.push({ entry: x, meta: { fileName: parts[parts.length - 1], folder: parts.length > 1 ? parts[parts.length - 2] : '' } });
       });
     }
-    if (!items.length) throw new Error('No styles in this zip.');
-    return addItems(library, items.map((x) => ({ name: x.entry.name, data: () => x.entry.data, meta: x.meta })), onProgress);
+    const appSettings = manifest && manifest.appSettings && typeof manifest.appSettings === 'object' ? manifest.appSettings : null;
+    if (!items.length && !appSettings) throw new Error('No styles in this zip.');
+    const out = await addItems(library, items.map((x) => ({ name: x.entry.name, data: () => x.entry.data, meta: x.meta })), onProgress);
+    out.appSettings = appSettings;
+    return out;
   }
 
   function checkManifest(manifest) {

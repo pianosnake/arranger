@@ -235,44 +235,46 @@
         </section>
         <section class="set-group">
           <div class="group-title">OUTPUT</div>
-          <label class="field" title="MIDI PORT: send the style to a synth or the host's MIDI input. SOUNDFONT: play it here, through a .sf2 bank on this device.">SOUND
+          <label class="field" title="MIDI PORT: send the style to a synth or the host's MIDI input. SOUNDFONT: play it here, through a .sf2 bank on this device.">SOUND <button class="help-btn" type="button" data-help="help-sound" aria-expanded="false" aria-label="About SOUND">?</button>
             <select id="out-mode">
               <option value="midi">MIDI PORT</option>
               <option value="synth">SOUNDFONT</option>
             </select>
           </label>
-          <label class="field" id="out-port-field" title="Where the style plays: a synth, or the host's MIDI input. Each part has its own channel (see MIXER under the sections).">PORT
+          <div class="note help-text" id="help-sound" hidden>MIDI PORT sends the style to a synth, or to the host's MIDI input. SOUNDFONT plays it here, through a .sf2 bank on this device.</div>
+          <label class="field" id="out-port-field" title="Where the style plays: a synth, or the host's MIDI input. Each part has its own channel (see MIXER under the sections).">PORT <button class="help-btn" type="button" data-help="help-port" aria-expanded="false" aria-label="About PORT">?</button>
             <select id="out-port"></select>
             <button id="out-refresh" class="btn port-refresh" type="button" aria-label="Refresh the MIDI ports" title="Get a fresh list of MIDI ports">
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
             </button>
           </label>
-          <div class="field" id="sf-field" title="A General MIDI bank: .sf2 (not .sf3 or .dls; convert those with Polyphone). It's kept on this device and loads again next time." hidden>BANK
+          <div class="note help-text" id="help-port" hidden>Where the style plays: a synth, or the host's MIDI input. Each part has its own channel (see MIXER under the sections). The round arrow gets a fresh list of ports.</div>
+          <div class="field" id="sf-field" title="A General MIDI bank: .sf2 (not .sf3 or .dls; convert those with Polyphone). It's kept on this device and loads again next time." hidden>BANK <button class="help-btn" type="button" data-help="help-bank" aria-expanded="false" aria-label="About BANK">?</button>
             <!-- A label for the input, as for the style files: iPad web views open the picker more reliably that way.
                  accept names the types, or iOS shows its Photo / Camera menu, which can crash the app. -->
             <label for="sf-file" class="btn">CHOOSE…</label>
             <input id="sf-file" class="sr-only" type="file" tabindex="-1" accept=".sf2,.SF2,application/octet-stream">
             <span class="sf-name" id="sf-name"></span>
           </div>
+          <div class="note help-text" id="help-bank" hidden>A General MIDI .sf2 (not .sf3 or .dls: convert those with Polyphone). It's kept on this device and loads again next time. The page's memory goes up by about the size of the file, so smaller banks perform better, especially on older devices.</div>
           <div class="note" id="sf-status" hidden></div>
-          <div class="note" id="sf-mem-note" hidden>The page's memory goes up by about the size of the .sf2 file. Smaller files perform better, especially on older devices.</div>
           <label class="check" title="Send the reverb and chorus levels (CC 91, 93) the style sets for each part. Off: they're never sent, so the synth keeps the levels you set on it.">
-            <input id="style-fx" type="checkbox"> STYLE REVERB / CHORUS
+            <input id="style-fx" type="checkbox"> STYLE REVERB / CHORUS <button class="help-btn" type="button" data-help="help-fx" aria-expanded="false" aria-label="About STYLE REVERB / CHORUS">?</button>
           </label>
+          <div class="note help-text" id="help-fx" hidden>Sends the reverb and chorus levels (CC 91, 93) the style sets for each part. Off: they're never sent, so the synth keeps the levels you set on it.</div>
           <label class="check" title="Keep the style playing when you switch to another app or the screen turns off. Off: the style stops then.">
-            <input id="play-bg" type="checkbox"> PLAY IN BACKGROUND
+            <input id="play-bg" type="checkbox"> PLAY IN BACKGROUND <button class="help-btn" type="button" data-help="help-bg" aria-expanded="false" aria-label="About PLAY IN BACKGROUND">?</button>
           </label>
-          <div class="note" id="play-bg-note" hidden>Only works in a browser app that keeps playing sound in the background (MIDIWeb 2.5.0
-            does). Elsewhere, the style may drag, stutter or go silent, and what it missed can come out in a burst when
-            you come back.</div>
+          <div class="note help-text" id="help-bg" hidden>Keeps the style playing when you switch to another app or the screen turns off (off: it stops). Only works in a browser app that keeps playing sound in the background (MIDIWeb 2.5.0 does). Elsewhere, the style may drag, stutter or go silent, and what it missed can come out in a burst when you come back.</div>
         </section>
         <section class="set-group">
           <div class="group-title">STORAGE</div>
           <div class="note" id="storage-status">Checking…</div>
-          <div class="field" title="Save the style library (files, favorites, tempos) as one zip file, to keep a copy or move it to another device.">BACKUP
+          <div class="field" title="Save the style library (files, favorites, tempos) as one zip file, to keep a copy or move it to another device.">BACKUP <button class="help-btn" type="button" data-help="help-backup" aria-expanded="false" aria-label="About BACKUP">?</button>
             <button id="lib-backup" class="btn" type="button" title="Save every style as a zip">ALL</button>
             <button id="lib-backup-fav" class="btn" type="button" title="Save only the favorite (starred) styles as a zip">FAVORITES</button>
           </div>
+          <div class="note help-text" id="help-backup" hidden><p>Saves your library as one zip file in your Downloads folder, to keep a copy or move it to another device. On the other device, open it with RESTORE.</p><p><b>ALL</b>: every style, with its folder, favorite star and settings (tempo, beat groups), and your controller assignments (CONTROLS), so you needn't learn them again.</p><p><b>FAVORITES</b>: only the starred styles, without the controller assignments.</p><p>RESTORE adds what's in the zip: styles you already have keep their own settings, and the controller assignments join the ones here.</p></div>
           <div class="note backup-status" id="backup-status" hidden></div>
           <div class="field">LIBRARY
             <!-- A label for the input, as + is: iPad web views often ignore a script opening a hidden file input. -->
@@ -282,11 +284,17 @@
           </div>
         </section>
         <section class="set-group wide">
-          <div class="group-title">CONTROLS</div>
-          <div class="note">Play the buttons from a foot switch, pads or a controller: tap LEARN, then press the switch (a CC, note or program change). An action can have several switches, even on one input (a pedal and a button in AUM): + LEARN adds another, ✕ removes one. One switch can do up to three things: set one action to PRESS, another to DOUBLE (two quick presses) and another to HOLD. A switch with DOUBLE or HOLD actions plays its PRESS action a little later, once it knows which one you meant. Each device keeps its own assignments, and they all work at once.</div>
-          <label class="field ctl-device" title="Whose assignments are shown. LEARN takes the next press from any device and keeps it for that device (on ANY DEVICE: for every device).">DEVICE
+          <div class="group-title">CONTROLS <button class="help-btn" type="button" data-help="help-controls" aria-expanded="false" aria-label="About CONTROLS">?</button></div>
+          <div class="note help-text" id="help-controls" hidden>
+            <p>Play the buttons from a foot switch, pads or a controller: tap <b>LEARN</b>, then press the switch (a CC, note or program change). A reversed pedal (one that sends 0 when pressed) is learnt when you let go, and works the right way round.</p>
+            <p>An action can have several switches, even on one input (a pedal and a button in AUM): <b>+ LEARN</b> adds another, ✕ removes one.</p>
+            <p>One switch can do up to three things: set one action to <b>PRESS</b>, another to <b>DOUBLE</b> (two quick presses) and another to <b>HOLD</b>. A switch with only PRESS actions plays at once; with DOUBLE or HOLD it plays its PRESS action a little later, once it knows which one you meant.</p>
+            <p>While the settings are open, a switch only learns: its action isn't played.</p>
+          </div>
+          <label class="field ctl-device" title="Whose assignments are shown. LEARN takes the next press from any device and keeps it for that device (on ANY DEVICE: for every device).">DEVICE <button class="help-btn" type="button" data-help="help-device" aria-expanded="false" aria-label="About DEVICE">?</button>
             <select id="ctl-device"></select>
           </label>
+          <div class="note help-text" id="help-device" hidden>Whose assignments are shown. Each device keeps its own, and they all work at once. LEARN takes the next press from any device and keeps it for that device; on ANY DEVICE, for every device.</div>
           <div id="controls-list"></div>
         </section>
       </div>

@@ -75,6 +75,16 @@ body {
 .ctl-name { flex: 1; min-width: 0; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctl-what { font: 11px var(--lcd-font); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctl-row .btn[data-learn] { width: 66px; flex: none; padding-left: 0; padding-right: 0; }   /* LEARN and + LEARN: the menus line up */
+/* ? by a settings group's title, and the explanation it opens. */
+.group-title { display: flex; align-items: center; gap: 6px; }
+.help-btn {
+  -webkit-appearance: none; appearance: none; margin: 0; padding: 0; cursor: pointer; flex: none;
+  width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; background: none;
+  color: var(--text-dim); font: 700 12px/1 var(--ui-font); display: inline-flex; align-items: center; justify-content: center;
+}
+.help-btn[aria-expanded="true"] { color: var(--accent-soft); border-color: var(--accent-soft); background: rgba(245, 199, 126, .12); }
+.help-text { background: rgba(255, 255, 255, .04); border-left: 2px solid var(--border); padding: 4px 8px; }
+.help-text p { margin: 4px 0; }
 .backup-status { color: #7fd17f; }   /* under BACKUP: the zip was downloaded */
 .backup-status.warn { color: #e0796f; }
 .ctl-sw { display: flex; align-items: center; gap: 4px; }   /* one switch of the action: what it is, ✕ */
@@ -127,10 +137,10 @@ body {
 .row { display: flex; align-items: center; gap: 6px; padding: 6px 2px; border-bottom: 1px solid #2a2c31; cursor: pointer; }
 /* The style list draws only the rows in view (ui/virtual-list.js); these keep the rest's place. */
 .vspace { pointer-events: none; }
-/* The chosen style: red, so it doesn't look like the amber folder headers. */
-.row.on { background: #5c2224; box-shadow: inset 4px 0 0 #e0514a; }
-.row.on .row-name { color: #ffb3ad; font-weight: 600; }
-.row.on .row-sub { color: #e8a09a; }
+/* The chosen style: green, like START's, apart from the amber folder headers (red read as an error; blue didn't fit). */
+.row.on { background: #2c5a2e; box-shadow: inset 4px 0 0 #7fd17f; }
+.row.on .row-name { color: #d6ffd6; font-weight: 600; }
+.row.on .row-sub { color: #a6dca6; }
 .row .row-main { flex: 1; min-width: 0; }
 .row .row-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .row-star { width: .75em; height: .75em; fill: #f5d742; margin-right: 4px; vertical-align: -1px; }   /* a favourite: yellow */
