@@ -1,27 +1,32 @@
-#!/usr/bin/env node
 // Builds the site GitHub Pages publishes (.github/workflows/pages.yml): a copy of the arranger in <out> (default
-// _site/) with the page's own scripts, the <script src> lines at the end of index.html, combined in their order into
-// one minified arranger.min.js?v=<content hash>. Everything else is copied as it is.
-//   node tools/build-site.js [out]
-// Needs Node 18+ and npx (terser is fetched by npx, pinned below; nothing is installed in the repo).
+// _site/), where the page's ES modules (ui/app.js and what it imports) are bundled by esbuild into one classic,
+// minified arranger.min.js. Everything else is copied as it is.
+//   npm run build            (node tools/build-site.js [out])
+//   npm run preview          the build, served at http://localhost:8001
+// Why one bundled file on the site:
+//   - iOS 15 WebKit: esbuild's output is held to Safari 15 (newer syntax in the sources is lowered; missing methods
+//     such as .at() are not added, so the sources still avoid them).
+//   - MIDIWeb's offline save keeps only the files the HTML names, renames ?v= into file names and rewrites file-like
+//     strings inside scripts. One named script with no imports survives that; a tree of imports wouldn't.
+// Versions (?v=): arranger.min.js, ui/style.css and synth/sf-load.js get their content's hash, so a changed file is
+// fetched again (sw.js keeps a ?v= file for good) and nobody bumps them by hand. SETTINGS shows package.json's
+// version (VERSION 1.0.0), written into the bundle as __APP_VERSION__.
 // Kept as they are:
 //   - The synth frame's scripts (synth/lib/*, synth/sf-load.js): fetched by name and run in their own frame.
-//   - Strings split in two on purpose ('sf-load' + '.js', 'library' + '.json'): MIDIWeb's offline save rewrites
-//     file-like strings in scripts. terser's `evaluate` would join them, so it's off; the build checks they stay split.
-//   - Top-level names: each file is its own function wrapper, so terser only renames inside them.
-//   - iOS 15 WebKit: terser's output is held to ES2020 (no ||=, no class fields it didn't get).
-// The service worker (sw.js) reads the files to keep from index.html, so it picks up arranger.min.js by itself.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const { execFileSync } = require('child_process');
+//   - File names written in parts on purpose (['library', 'json'].join('.')): MIDIWeb's offline save rewrites
+//     file-like strings in scripts. Not 'library' + '.json': esbuild joins two literals. The build checks that no
+//     joined one ended up in arranger.min.js.
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import * as esbuild from 'esbuild';
 
-const TERSER = 'terser@5.51.4';
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(import.meta.dirname, '..');
 const out = path.resolve(root, process.argv[2] || '_site');
+const ENTRY = 'ui/app.js';
 // Not part of the site. (tests/, dev/ and PLAN.md aren't in git either; skipped for a build on the Mac.)
-const SKIP = new Set(['.git', '.github', '.DS_Store', 'node_modules', 'tools', 'tests', 'dev', 'PLAN.md', path.basename(out)]);
+const SKIP = new Set(['.git', '.github', '.gitignore', '.DS_Store', 'node_modules', 'package.json', 'package-lock.json',
+  'tools', 'tests', 'dev', 'PLAN.md', path.basename(out)]);
 
 function copy(from, to) {
   for (const name of fs.readdirSync(from)) {
@@ -37,43 +42,50 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 copy(root, out);
 
-// The block of script lines: one or more `<script src="x.js?v=N"></script>` lines in a row.
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const block = html.match(/(?:^[ \t]*<script src="[^"]+"><\/script>[ \t]*\r?\n)+/m);
-if (!block) throw new Error('No <script src> lines found in index.html');
-const files = [...block[0].matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g)].map((m) => m[1]);
-if (files.length < 2) throw new Error('Expected the page\'s scripts, found ' + files.length);
-
-const joined = files.map((f) => `// ${f}\n` + fs.readFileSync(path.join(root, f), 'utf8').trim() + '\n;').join('\n');
-const tmp = path.join(out, 'arranger.joined.js');
-fs.writeFileSync(tmp, joined);
-const minFile = path.join(out, 'arranger.min.js');
-execFileSync('npx', ['--yes', TERSER, tmp, '--ecma', '2020', '--compress', 'evaluate=false,passes=2', '--mangle',
-  '--comments', 'false', '--output', minFile], { stdio: 'inherit' });
-fs.rmSync(tmp);
-const min = fs.readFileSync(minFile, 'utf8');
-
-// The split strings ('name' + '.ext') must still be split, as many times as in the sources.
-const splits = {};
-for (const m of joined.matchAll(/(['"])([^'"\n]+)\1\s*\+\s*(['"])(\.\w+)\3/g)) {
-  const k = `"${m[2]}"+"${m[4]}"`; splits[k] = (splits[k] || 0) + 1;
-}
-if (!Object.keys(splits).length) throw new Error('No split file names found in the sources: has the check gone stale?');
-for (const [k, n] of Object.entries(splits)) {
-  const found = min.split(k).length - 1;
-  if (found !== n) throw new Error(`${k}: ${n} in the sources, ${found} in arranger.min.js (MIDIWeb's offline save would rewrite a joined one)`);
-}
-try { new Function(min); } catch (e) { throw new Error('arranger.min.js does not parse: ' + e.message); }
-
-const hash = crypto.createHash('sha1').update(min).digest('hex').slice(0, 10);
-const indent = block[0].match(/^[ \t]*/)[0];
-const page = html.replace(block[0], `${indent}<script src="arranger.min.js?v=${hash}"></script>\n`);
-fs.writeFileSync(path.join(out, 'index.html'), page);
-// The combined files aren't needed on the site any more.
-files.forEach((f) => {
-  fs.rmSync(path.join(out, f));
-  for (let d = path.dirname(path.join(out, f)); d !== out && !fs.readdirSync(d).length; d = path.dirname(d)) fs.rmdirSync(d);
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const result = await esbuild.build({
+  entryPoints: [path.join(root, ENTRY)],
+  bundle: true, format: 'iife', target: ['safari15'], minify: true, legalComments: 'none',
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  write: false, metafile: true, logLevel: 'warning',
 });
+const min = result.outputFiles[0].text;
+const sources = Object.keys(result.metafile.inputs).map((f) => path.resolve(process.cwd(), f));
+
+// A file name written in parts (['sf-load', 'js'].join('.')) must not come out joined ("sf-load.js") in the bundle, and
+// none may be written as 'name' + '.ext' (esbuild would join it).
+let splits = 0;
+for (const f of sources) {
+  const text = fs.readFileSync(f, 'utf8');
+  const plus = /(['"])[^'"\n]+\1\s*\+\s*(['"])\.\w+\2/.exec(text);
+  if (plus) throw new Error(`${path.relative(root, f)}: ${plus[0]}: write it as [name, ext].join('.') (esbuild joins two literals)`);
+  for (const m of text.matchAll(/\[(['"])([^'"\n]+)\1,\s*(['"])(\w+)\3\]\.join\((['"])\.\5\)/g)) {
+    splits++;
+    const joined = m[2] + '.' + m[4];
+    if (min.includes(`"${joined}"`) || min.includes(`'${joined}'`) || min.includes(`\`${joined}\``)) {
+      throw new Error(`${path.relative(root, f)}: "${joined}" came out joined in arranger.min.js (MIDIWeb's offline save would rewrite it)`);
+    }
+  }
+}
+if (!splits) throw new Error('No split file names found in the sources: has the check gone stale?');
+
+const sha = (data) => crypto.createHash('sha1').update(data).digest('hex').slice(0, 10);
+fs.writeFileSync(path.join(out, 'arranger.min.js'), min);
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const tag = `<script type="module" src="${ENTRY}"></script>`;
+if (html.split(tag).length !== 2) throw new Error(`index.html: expected one ${tag}`);
+let page = html.replace(tag, `<script src="arranger.min.js?v=${sha(min)}"></script>`);
+page = page.replace(/((?:src|href)="((?:ui|synth)\/(?!lib\/)[^"?]+\.(?:css|js)))(?:\?v=[^"]*)?"/g,
+  (m, ref, file) => `${ref}?v=${sha(fs.readFileSync(path.join(root, file)))}"`);
+fs.writeFileSync(path.join(out, 'index.html'), page);
+
+// The bundled modules aren't needed on the site (synth/sf-load.js and synth/lib/, the frame's scripts, stay).
+for (const f of sources) {
+  const rel = path.relative(root, f);
+  fs.rmSync(path.join(out, rel), { force: true });
+  for (let d = path.dirname(path.join(out, rel)); d !== out && !fs.readdirSync(d).length; d = path.dirname(d)) fs.rmdirSync(d);
+}
 
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
-console.log(`${files.length} scripts, ${kb(Buffer.byteLength(joined))} -> arranger.min.js?v=${hash}, ${kb(min.length)}`);
+const size = sources.reduce((n, f) => n + fs.statSync(f).size, 0);
+console.log(`${sources.length} modules, ${kb(size)} -> arranger.min.js, ${kb(min.length)}; version ${pkg.version}`);

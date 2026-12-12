@@ -1,0 +1,17 @@
+{
+  "name": "arranger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PianoSnake Arranger: Yamaha and Roland accompaniment styles played along with the chords on a MIDI keyboard",
+  "type": "module",
+  "scripts": {
+    "start": "http-server -c-1 -p 8000",
+    "test": "node --test tests/unit/",
+    "build": "node tools/build-site.js",
+    "preview": "node tools/build-site.js && http-server _site -c-1 -p 8001"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "http-server": "^14.1.1"
+  }
+}

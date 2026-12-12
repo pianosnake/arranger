@@ -1,5 +1,5 @@
-# Publishes the site to GitHub Pages on every push to main (built by tools/build-site.js: the page's scripts combined
-# into one minified arranger.min.js, the rest copied as it is), except pushes that only change Markdown, the
+# Publishes the site to GitHub Pages on every push to main (built by tools/build-site.js: the page's ES modules
+# bundled into one minified arranger.min.js, the rest copied as it is), except pushes that only change Markdown, the
 # README's screenshots (images/ipad.jpeg, images/phone.png) or tests. The logo in images/ is part of the site. defaults/ is part of the site (the page fetches it), so it publishes.
 name: Pages
 
@@ -33,7 +33,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node tools/build-site.js _site
+      - run: npm ci             # esbuild, at the version package-lock.json names
+      - run: npm run build -- _site
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

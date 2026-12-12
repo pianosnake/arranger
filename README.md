@@ -66,3 +66,20 @@ hardware module, or a soundfont / sampler app or plugin.
    the notes to them on time.
 
 It needs a browser with Web MIDI: desktop Chrome or Edge, Android Chrome, or a Web MIDI browser app on iOS (above).
+
+## Development
+
+The page is plain HTML, CSS and JavaScript modules (ES modules, starting at `ui/app.js`), with no framework. Node
+(20.11 or newer) runs the local server, the tests and the build:
+
+```sh
+npm install         # once: esbuild (the build) and http-server (the local server)
+npm start           # http://localhost:8000, also on the local network (phones, iPads); browsers don't cache, so a
+                    # reload always gets the files as they are now
+npm test            # the unit tests (tests/ isn't published)
+npm run build       # the site as GitHub Pages publishes it, in _site/: the modules bundled into one minified
+                    # arranger.min.js for iOS 15 and for apps that save the page for offline use
+npm run preview     # the build, served at http://localhost:8001
+```
+
+The version shown at the bottom of SETTINGS is `version` in `package.json`.
