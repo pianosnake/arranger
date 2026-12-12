@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 0        # the whole history: the build counts the commits for the version's patch number
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc   # the same Node as on the Mac (nvm use)
       - run: npm ci             # esbuild, at the version package-lock.json names
       - run: npm test           # a broken push isn't published (the tests needing tests/fixtures/ skip here)
       - run: npm run build -- _site

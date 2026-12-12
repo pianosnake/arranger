@@ -70,7 +70,7 @@ It needs a browser with Web MIDI: desktop Chrome or Edge, Android Chrome, or a W
 ## Development
 
 The page is plain HTML, CSS and JavaScript modules (ES modules, starting at `ui/app.js`), with no framework. Node
-(20.11 or newer) runs the local server, the tests and the build:
+24 (`.nvmrc`: `nvm use` in this folder) runs the local server, the tests and the build, as on GitHub:
 
 ```sh
 npm install         # once: esbuild (the build) and http-server (the local server)

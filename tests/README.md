@@ -1,6 +1,6 @@
 # Tests
 
-Unit tests for the arranger's classes. They run in plain Node (20.11+), with no browser:
+Unit tests for the arranger's classes. They run in plain Node 24 (`.nvmrc`; `nvm use` in arranger/), with no browser:
 
 ```sh
 npm test            # in arranger/ (node --test tests/unit/*.test.js)
