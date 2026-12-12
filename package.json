@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "http-server -c-1 -p 8000",
-    "test": "node --test tests/unit/",
+    "test": "node --test tests/unit/*.test.js",
     "build": "node tools/build-site.js",
     "preview": "node tools/build-site.js && http-server _site -c-1 -p 8001"
   },

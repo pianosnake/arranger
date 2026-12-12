@@ -3,7 +3,7 @@
 Unit tests for the arranger's classes. They run in plain Node (20.11+), with no browser:
 
 ```sh
-npm test            # in arranger/ (node --test tests/unit/)
+npm test            # in arranger/ (node --test tests/unit/*.test.js)
 ```
 
 The page's files are ES modules (`export default ChordDetector`), so the tests import the same files the page does
