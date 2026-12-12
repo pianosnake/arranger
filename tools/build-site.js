@@ -9,8 +9,10 @@
 //   - MIDIWeb's offline save keeps only the files the HTML names, renames ?v= into file names and rewrites file-like
 //     strings inside scripts. One named script with no imports survives that; a tree of imports wouldn't.
 // Versions (?v=): arranger.min.js, ui/style.css and synth/sf-load.js get their content's hash, so a changed file is
-// fetched again (sw.js keeps a ?v= file for good) and nobody bumps them by hand. SETTINGS shows package.json's
-// version (VERSION 1.0.0), written into the bundle as __APP_VERSION__.
+// fetched again (sw.js keeps a ?v= file for good) and nobody bumps them by hand. SETTINGS shows the version, written
+// into the bundle as __APP_VERSION__: package.json's major.minor and the number of commits as the patch (1.0.127), so
+// each push gets a higher one. Without the whole git history (a shallow clone, no git): package.json's as it is.
+// The unbuilt page (npm start) shows package.json's (1.0.0): a copy under test is told apart from the site's.
 // Kept as they are:
 //   - The synth frame's scripts (synth/lib/*, synth/sf-load.js): fetched by name and run in their own frame.
 //   - File names written in parts on purpose (['library', 'json'].join('.')): MIDIWeb's offline save rewrites
@@ -19,6 +21,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { execFileSync } from 'child_process';
 import * as esbuild from 'esbuild';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -43,10 +46,19 @@ fs.mkdirSync(out, { recursive: true });
 copy(root, out);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+function appVersion() {
+  try {
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (git('rev-parse', '--is-shallow-repository') !== 'false') return pkg.version;
+    const [major, minor] = pkg.version.split('.');
+    return `${major}.${minor}.${git('rev-list', '--count', 'HEAD')}`;
+  } catch (e) { return pkg.version; }
+}
+const version = appVersion();
 const result = await esbuild.build({
   entryPoints: [path.join(root, ENTRY)],
   bundle: true, format: 'iife', target: ['safari15'], minify: true, legalComments: 'none',
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(version) },
   write: false, metafile: true, logLevel: 'warning',
 });
 const min = result.outputFiles[0].text;
@@ -88,4 +100,4 @@ for (const f of sources) {
 
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
 const size = sources.reduce((n, f) => n + fs.statSync(f).size, 0);
-console.log(`${sources.length} modules, ${kb(size)} -> arranger.min.js, ${kb(min.length)}; version ${pkg.version}`);
+console.log(`${sources.length} modules, ${kb(size)} -> arranger.min.js, ${kb(min.length)}; version ${version}`);

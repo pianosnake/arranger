@@ -82,4 +82,6 @@ npm run build       # the site as GitHub Pages publishes it, in _site/: the modu
 npm run preview     # the build, served at http://localhost:8001
 ```
 
-The version shown at the bottom of SETTINGS is `version` in `package.json`.
+The version shown at the bottom of SETTINGS is `version` in `package.json` on the unbuilt page. The build (and so the
+site) keeps its major.minor and puts the number of commits as the patch: 1.0.127, one higher with each commit. Change
+major.minor in `package.json` for a bigger step.
