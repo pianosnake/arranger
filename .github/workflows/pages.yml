@@ -10,7 +10,7 @@ on:
       - '**.md'
       - 'images/ipad.jpeg'
       - 'images/phone.png'
-      - 'tests/**'           # not part of the site (and kept out of git for now)
+      - 'tests/**'           # not part of the site: a change to the tests alone doesn't publish
   workflow_dispatch:        # "Run workflow" in the Actions tab publishes by hand
 
 permissions:
@@ -30,10 +30,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0        # the whole history: the build counts the commits for the version's patch number
       - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: npm ci             # esbuild, at the version package-lock.json names
+      - run: npm test           # a broken push isn't published (the tests needing tests/fixtures/ skip here)
       - run: npm run build -- _site
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
