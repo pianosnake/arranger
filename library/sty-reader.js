@@ -47,7 +47,8 @@ function sectionOf(text) {
   if ((m = /^intro ([a-d])$/.exec(t))) return { id: 'intro' + m[1].toUpperCase(), kind: 'intro' };
   if ((m = /^main ([a-d])$/.exec(t))) return { id: 'main' + m[1].toUpperCase(), kind: 'main' };
   if ((m = /^fill in ([a-d])([a-d])$/.exec(t))) return { id: 'fill' + (m[1] + m[2]).toUpperCase(), kind: 'fill' };
-  if ((m = /^break ([a-d])([a-d]?)$/.exec(t))) return { id: 'break' + (m[1] + m[2]).toUpperCase(), kind: 'break' };
+  // Extra breaks for round robin: "Break AA2", "Break AA 3" ... (Yamaha keyboards don't read Break sections at all)
+  if ((m = /^break ([a-d])([a-d]?) ?([2-9]?)$/.exec(t))) return { id: 'break' + (m[1] + m[2]).toUpperCase() + m[3], kind: 'break' };
   if ((m = /^ending ([a-d])$/.exec(t))) return { id: 'ending' + m[1].toUpperCase(), kind: 'ending' };
   return null;
 }

@@ -17,7 +17,8 @@
 //   - MAIN selects which main START (or the intro) leads to.
 // While playing:
 //   - MAIN X goes to main X at the next bar line. With auto-fill, a fill comes first (see fillFor).
-//   - FILL / BREAK play a fill / break of the current main, then go back to it.
+//   - FILL / BREAK play a fill / break of the current main, then go back to it. A main with numbered extra breaks
+//     (Break AA, AA2, AA3) plays them in turn, one per BREAK press.
 //   - ENDING plays that ending, then stops.
 //   - INTRO plays that intro, then the main.
 //   - During an intro, fill or break, MAIN only changes where it goes next.
@@ -49,6 +50,7 @@ class SectionFlow {
     this.intro = this.oneOf('intro', 'A');
     this.ending = this.oneOf('ending', 'A');
     this.autoFill = true;
+    this.breakTurn = {};                                // round robin: breaks played so far, per main's break list
   }
   mains() { return LETTERS.filter((l) => this.has['main' + l]); }
   // The main to play for a letter: that one, else the nearest letter the style has.
@@ -83,8 +85,19 @@ class SectionFlow {
     const tries = from !== to ? ['fill' + from + to, 'fill' + to + to, 'fill' + from + from] : ['fill' + to + to];
     return tries.find((id) => this.has[id]) || null;
   }
+  // The breaks of main X: Break XX, else Break X, else the style's first break, else the break alias; with its
+  // numbered variants (Break XX2, XX3 ...), which BREAK plays in turn (round robin, see breakFor / press).
+  breaksFor(letter) {
+    const base = ['break' + letter + letter, 'break' + letter].find((id) => this.has[id]) ||
+      this.ids.find((id) => kindOf(id) === 'break' && !/\d$/.test(id)) || this.ids.find((id) => kindOf(id) === 'break') || this.breakId;
+    if (!base) return [];
+    const variant = new RegExp('^' + base + '[2-9]$');
+    return [base].concat(this.ids.filter((id) => variant.test(id)).sort());
+  }
+  // The break BREAK plays next for main X.
   breakFor(letter) {
-    return ['break' + letter + letter, 'break' + letter].find((id) => this.has[id]) || this.ids.find((id) => kindOf(id) === 'break') || this.breakId;
+    const list = this.breaksFor(letter);
+    return list.length ? list[(this.breakTurn[list[0]] || 0) % list.length] : null;
   }
   // What a section is in this style: its kind, except the break alias, which is a 'break'.
   roleOf(id) { return id && id === this.breakId ? 'break' : kindOf(id); }
@@ -115,8 +128,13 @@ class SectionFlow {
       const fill = this.fillFor(this.main, this.main);
       if (fill) { this.pending = fill; this.after = this.mainId(this.main); }
     } else if (kind === 'break') {
+      if (this.roleOf(this.pending) === 'break') return;   // already queued: a second press doesn't skip a variant
       const br = this.breakFor(this.main);
-      if (br) { this.pending = br; this.after = this.mainId(this.main); }
+      if (br) {
+        this.pending = br; this.after = this.mainId(this.main);
+        const first = this.breaksFor(this.main)[0];
+        this.breakTurn[first] = (this.breakTurn[first] || 0) + 1;
+      }
     } else if (kind === 'ending') {
       const end = this.oneOf('ending', letter);
       if (end) { this.pending = end; this.after = 'stop'; this.ending = end; }

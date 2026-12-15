@@ -181,6 +181,18 @@ test('flow: fill, break and ending; the last press before the bar line wins', ()
   assert.equal(f.playing, false);
 });
 
+test('flow: extra numbered breaks play in turn, per main', () => {
+  const f = new SectionFlow(['mainA', 'mainB', 'fillAA', 'breakAA', 'breakAA2', 'breakAA3', 'breakBB', 'breakBB2']);
+  assert.deepEqual(f.breaksFor('A'), ['breakAA', 'breakAA2', 'breakAA3']);
+  f.start();
+  const play = () => { f.press('break'); const id = f.atBar(false); f.atBar(true); return id; };
+  assert.deepEqual([play(), play(), play(), play()], ['breakAA', 'breakAA2', 'breakAA3', 'breakAA']);
+  f.press('break'); f.press('break');               // pressed twice before the bar line: one variant
+  assert.equal(f.atBar(false), 'breakAA2'); f.atBar(true);
+  f.press('main', 'B'); f.atBar(false); f.atBar(true);
+  assert.deepEqual([play(), play(), play()], ['breakBB', 'breakBB2', 'breakBB']);
+});
+
 test('flow: a main pressed during a fill changes where it goes', () => {
   const f = new SectionFlow(FULL);
   f.intro = null;

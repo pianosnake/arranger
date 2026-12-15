@@ -40,6 +40,9 @@ test('marker names: case, breaks, fills, unknown markers', () => {
   assert.deepEqual(StyReader.sectionOf('fill in ba'), { id: 'fillBA', kind: 'fill' });
   assert.deepEqual(StyReader.sectionOf('Break AA'), { id: 'breakAA', kind: 'break' });
   assert.deepEqual(StyReader.sectionOf('Break B'), { id: 'breakB', kind: 'break' });
+  assert.deepEqual(StyReader.sectionOf('Break AA2'), { id: 'breakAA2', kind: 'break' });
+  assert.deepEqual(StyReader.sectionOf('Break CC 3'), { id: 'breakCC3', kind: 'break' });
+  assert.equal(StyReader.sectionOf('Break AA1'), null);
   assert.deepEqual(StyReader.sectionOf('Intro  C'), { id: 'introC', kind: 'intro' });
   assert.equal(StyReader.sectionOf('Sint'), 'init');
   assert.equal(StyReader.sectionOf('Triplet'), null);
