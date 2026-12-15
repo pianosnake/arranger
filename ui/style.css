@@ -85,7 +85,11 @@ body {
 .help-btn[aria-expanded="true"] { color: var(--accent-soft); border-color: var(--accent-soft); background: rgba(245, 199, 126, .12); }
 .help-text { background: rgba(255, 255, 255, .04); border-left: 2px solid var(--border); padding: 4px 8px; }
 .help-text p { margin: 4px 0; }
-.app-version { margin-top: 14px; text-align: center; font: 700 10px var(--ui-font); letter-spacing: .5px; color: var(--text-dim); opacity: .7; }   /* VERSION 242 */
+/* The last line of SETTINGS: VERSION 1.0.71 and the REPORT A PROBLEM link (GitHub's issues page). */
+.app-footer { margin-top: 14px; display: flex; justify-content: center; align-items: center; gap: 4px;
+  font: 700 10px var(--ui-font); letter-spacing: .5px; color: var(--text-dim); }
+.app-version { opacity: .7; }
+.app-footer .app-issues { color: var(--text-dim); padding: 6px 10px; }
 .backup-status { color: #7fd17f; }   /* under BACKUP: the zip was downloaded */
 .backup-status.warn { color: #e0796f; }
 .ctl-sw { display: flex; align-items: center; gap: 4px; }   /* one switch of the action: what it is, ✕ */

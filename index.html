@@ -301,7 +301,12 @@
           <div id="controls-list"></div>
         </section>
       </div>
-      <div class="app-version" id="app-version" hidden></div>   <!-- VERSION: package.json's (ui/app.js fills it in) -->
+      <!-- VERSION (package.json's; ui/app.js fills it in) and REPORT A PROBLEM, on one line. The link opens a new tab or window:
+           the page (and what's playing) stays. -->
+      <div class="app-footer">
+        <span class="app-version" id="app-version" hidden></span>
+        <a class="app-issues" href="https://github.com/pianosnake/arranger/issues" target="_blank" rel="noopener">REPORT A PROBLEM</a>
+      </div>
     </div>
   </div>
 
